@@ -23,6 +23,13 @@ import {
   type TendState,
 } from './lib/model'
 import { todayKey, type DateKey } from './lib/dates'
+import {
+  dueReminders,
+  loadReminderLog,
+  notificationPermission,
+  saveReminderLog,
+  showHabitReminder,
+} from './lib/reminders'
 
 type Page = 'today' | 'garden' | 'insights'
 
@@ -43,6 +50,8 @@ export function App() {
 
   const toastTimer = useRef<number | null>(null)
   const mainRef = useRef<HTMLElement>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
 
   const showToast = useCallback((message: string) => {
     setToast({ id: Date.now(), message })
@@ -65,6 +74,41 @@ export function App() {
     mainRef.current?.scrollTo(0, 0)
     window.scrollTo(0, 0)
   }, [page])
+
+  // Gentle reminders: check while Tend is open. Once a day per habit at most.
+  useEffect(() => {
+    const checkReminders = () => {
+      const now = new Date()
+      const log = loadReminderLog()
+      const due = dueReminders(stateRef.current, now, log)
+      if (due.length === 0) return
+      const today = todayKey()
+      for (const habit of due) {
+        log[habit.id] = today
+        void showHabitReminder(habit)
+      }
+      saveReminderLog(log)
+      if (notificationPermission() !== 'granted') {
+        const first = due[0]
+        showToast(
+          due.length === 1
+            ? `A gentle nudge: ${first.name} is waiting for a tiny step.`
+            : `A gentle nudge: ${due.length} habits are waiting for a tiny step.`,
+        )
+      }
+    }
+
+    checkReminders()
+    const timer = window.setInterval(checkReminders, 30_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkReminders()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [showToast])
 
   const goToPage = (next: Page) => setPage(next)
 
