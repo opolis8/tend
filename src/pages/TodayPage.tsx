@@ -8,7 +8,9 @@ import {
   habitCarePoints,
   habitWindowStats,
   ICON_MAP,
+  isArchived,
   isDue,
+  isPausedOn,
   habitPlantKind,
   plantStage,
   WEEKDAY_NARROW,
@@ -18,7 +20,17 @@ import {
   type Habit,
   type TendState,
 } from '../lib/model'
-import { dayOfMonth, formatFull, formatLong, fromKey, greeting, lastNDays, weekdayName, type DateKey } from '../lib/dates'
+import {
+  dayOfMonth,
+  formatFull,
+  formatLong,
+  formatMonthDay,
+  fromKey,
+  greeting,
+  lastNDays,
+  weekdayName,
+  type DateKey,
+} from '../lib/dates'
 
 type TodayPageProps = {
   state: TendState
@@ -184,8 +196,12 @@ export function TodayPage({
   const days = lastNDays(today, 7)
   const energy: Energy = state.energyByDate[selectedDate] ?? 'steady'
   const currentEnergy = ENERGY_OPTIONS.find((option) => option.id === energy) ?? ENERGY_OPTIONS[1]
-  const dueHabits = state.habits.filter((habit) => isDue(habit, selectedDate))
-  const restingHabits = state.habits.filter((habit) => !isDue(habit, selectedDate) && habit.createdOn <= selectedDate)
+  const activeHabits = state.habits.filter((habit) => !isArchived(habit))
+  const dueHabits = activeHabits.filter((habit) => isDue(habit, selectedDate))
+  const pausedHabits = activeHabits.filter((habit) => isPausedOn(habit, selectedDate))
+  const restingHabits = activeHabits.filter(
+    (habit) => !isDue(habit, selectedDate) && !isPausedOn(habit, selectedDate) && habit.createdOn <= selectedDate,
+  )
   const message = progressMessage(summary)
 
   return (
@@ -303,17 +319,23 @@ export function TodayPage({
               )}
             </div>
 
-            {state.habits.length === 0 ? (
+            {activeHabits.length === 0 ? (
               <div className="empty-bed">
                 <div className="empty-plant">
                   <Plant stage={0} color="#C9663F" />
                 </div>
-                <h3>Your garden is waiting.</h3>
-                <p>Plant a first habit. Keep it small enough to do on a tired day.</p>
-                <button type="button" className="btn btn-primary" onClick={onNewHabit}>
-                  <Plus size={17} aria-hidden="true" />
-                  Plant a habit
-                </button>
+                <h3>{state.habits.length === 0 ? 'Your garden is waiting.' : 'Your garden is resting.'}</h3>
+                <p>
+                  {state.habits.length === 0
+                    ? 'Plant a first habit. Keep it small enough to do on a tired day.'
+                    : 'All your habits are archived. Restore one from the Garden page when you are ready.'}
+                </p>
+                {state.habits.length === 0 && (
+                  <button type="button" className="btn btn-primary" onClick={onNewHabit}>
+                    <Plus size={17} aria-hidden="true" />
+                    Plant a habit
+                  </button>
+                )}
               </div>
             ) : dueHabits.length === 0 ? (
               <div className="empty-bed">
@@ -344,6 +366,15 @@ export function TodayPage({
               <p className="resting-note">
                 <span>Resting {isToday ? 'today' : 'on this day'}</span>
                 {restingHabits.map((habit) => habit.name).join(' · ')}
+              </p>
+            )}
+
+            {pausedHabits.length > 0 && (
+              <p className="resting-note">
+                <span>Paused {isToday ? 'today' : 'on this day'}</span>
+                {pausedHabits
+                  .map((habit) => `${habit.name} · until ${habit.pausedUntil ? formatMonthDay(habit.pausedUntil) : ''}`)
+                  .join(' · ')}
               </p>
             )}
           </section>
