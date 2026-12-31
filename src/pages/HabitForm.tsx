@@ -9,6 +9,7 @@ import {
   habitPlantKind,
   ICON_MAP,
   ICON_OPTIONS,
+  isReminderTime,
   newId,
   PLANT_KIND_LABELS,
   PLANT_KINDS,
@@ -22,6 +23,12 @@ import {
   type IconName,
   type PlantKind,
 } from '../lib/model'
+import {
+  askNotificationPermission,
+  formatReminderTime,
+  notificationPermission,
+  type PermissionState,
+} from '../lib/reminders'
 import type { DateKey } from '../lib/dates'
 
 type HabitFormProps = {
@@ -53,6 +60,9 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
     habit ? habitPlantKind(habit) : plantKindFor(DEFAULT_ICON),
   )
   const [days, setDays] = useState<number[]>(() => (habit ? [...habit.days] : [...ALL_DAYS]))
+  const [reminderOn, setReminderOn] = useState(() => habit?.reminderTime != null)
+  const [reminderTime, setReminderTime] = useState(() => habit?.reminderTime ?? '09:00')
+  const [permission, setPermission] = useState<PermissionState>(() => notificationPermission())
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -73,6 +83,14 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
     clearError()
   }
 
+  const toggleReminder = async (checked: boolean) => {
+    setReminderOn(checked)
+    if (!checked) return
+    const current = notificationPermission()
+    setPermission(current)
+    if (current === 'default') setPermission(await askNotificationPermission())
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const cleanName = name.trim()
@@ -85,6 +103,12 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
       return
     }
 
+    // Ask for notification permission in the same click, but never wait for the
+    // answer before saving, so the habit is stored even if the prompt is left open.
+    if (reminderOn && permission === 'default') {
+      void askNotificationPermission().then(setPermission)
+    }
+
     onSave({
       id: habitId,
       name: cleanName.slice(0, 36),
@@ -93,6 +117,7 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
       color,
       plant,
       days: SCHEDULE_ORDER.filter((day) => days.includes(day)),
+      ...(reminderOn && isReminderTime(reminderTime) ? { reminderTime } : {}),
       createdOn: habit?.createdOn ?? today,
     })
   }
@@ -251,6 +276,64 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
               </button>
             ))}
           </div>
+        </fieldset>
+
+        <fieldset className="field schedule-field reminder-field">
+          <legend>
+            Gentle reminder <span className="label-aside">optional</span>
+          </legend>
+          <div className="reminder-row">
+            <label className="reminder-toggle">
+              <input
+                type="checkbox"
+                checked={reminderOn}
+                onChange={(event) => void toggleReminder(event.target.checked)}
+              />
+              <span>Nudge me on due days</span>
+            </label>
+            {reminderOn && (
+              <input
+                type="time"
+                className="text-input reminder-time"
+                aria-label="Reminder time"
+                value={reminderTime}
+                onChange={(event) => setReminderTime(event.target.value)}
+                required
+              />
+            )}
+          </div>
+          {reminderOn && (
+            <div className="reminder-status">
+              {permission === 'granted' && (
+                <span>
+                  A browser notification will remind you at {formatReminderTime(reminderTime)} while Tend is open. It
+                  is skipped if you already tended the habit.
+                </span>
+              )}
+              {permission === 'default' && (
+                <>
+                  <span>Allow notifications so Tend can nudge you at {formatReminderTime(reminderTime)}.</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={async () => setPermission(await askNotificationPermission())}
+                  >
+                    Allow notifications
+                  </button>
+                </>
+              )}
+              {permission === 'denied' && (
+                <span>
+                  Notifications are blocked for this site. Unblock them in your browser settings to get nudges. Until
+                  then, Tend shows a gentle note in the app instead.
+                </span>
+              )}
+              {permission === 'unsupported' && (
+                <span>This browser does not support notifications. Tend will show a gentle note in the app instead.</span>
+              )}
+            </div>
+          )}
+          <p className="field-hint">Reminders are optional. While Tend is open, a browser notification appears at your chosen time on due days.</p>
         </fieldset>
 
         {error && (
