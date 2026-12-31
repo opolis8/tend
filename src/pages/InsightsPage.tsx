@@ -7,9 +7,11 @@ import {
   overallVitality,
   WEEKDAY_NAMES,
   weekdayScores,
+  weekReview,
   type TendState,
+  type WeekReview,
 } from '../lib/model'
-import { formatMonthDay, lastNDays, type DateKey } from '../lib/dates'
+import { formatFull, formatMonthDay, lastNDays, weekdayName, type DateKey } from '../lib/dates'
 import { habitStyle } from '../components/ui'
 
 type InsightsPageProps = {
@@ -29,6 +31,16 @@ function gardenNote(best: ReturnType<typeof bestHabit>, totals: { full: number; 
     return `${best.habit.name} is your steadiest root at ${best.vitality}% vitality. Notice what makes the easy days easy and keep leaning on it.`
   }
   return 'Keep tending. Your rhythm will show itself in time.'
+}
+
+function weeklyTip(review: WeekReview): string {
+  if (review.due === 0) return 'Nothing was due this week. Rest is part of the rhythm.'
+  if (review.done >= review.due) return 'You tended every due day this week. Let that be enough.'
+  if (review.slipped.length > 0) {
+    const top = review.slipped[0].habit
+    return `${top.name} missed the most this week. On its next due day, try the tiny step: \u201c${top.tiny}\u201d.`
+  }
+  return 'A steady week. Keep the tiny step close for busy days.'
 }
 
 export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
@@ -64,6 +76,7 @@ export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
   const vitality = overallVitality(state, today)
   const best = bestHabit(state, today)
   const note = gardenNote(best, totals)
+  const review = weekReview(state, today)
 
   const topDay = pattern.reduce<(typeof pattern)[number] | null>((top, day) => {
     if (day.score === null) return top
@@ -131,6 +144,58 @@ export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
               : 'Once you log a few days, your steadiest habit will appear here.'}
           </p>
         </article>
+      </section>
+
+      <section className="card weekly-card" aria-labelledby="weekly-title">
+        <div className="weekly-head">
+          <div>
+            <p className="section-kicker">This week</p>
+            <h2 id="weekly-title">Your last seven days</h2>
+          </div>
+          <span className="weekly-count">
+            {review.done} of {review.due} {review.due === 1 ? 'tending' : 'tendings'}
+          </span>
+        </div>
+
+        <div className="weekly-grid">
+          <div>
+            <span className="weekly-label">Steadiest day</span>
+            <strong>{review.bestDay ? weekdayName(review.bestDay.date) : 'None yet'}</strong>
+            <small>
+              {review.bestDay
+                ? `${formatFull(review.bestDay.date)} · ${Math.round(review.bestDay.ratio * 100)}% tended`
+                : 'No check-ins this week'}
+            </small>
+          </div>
+          <div>
+            <span className="weekly-label">Hardest day</span>
+            <strong>{review.hardDay ? weekdayName(review.hardDay.date) : 'None'}</strong>
+            <small>
+              {review.hardDay
+                ? `${formatFull(review.hardDay.date)} · ${Math.round(review.hardDay.ratio * 100)}% tended`
+                : 'Every due day was tended'}
+            </small>
+          </div>
+          <div>
+            <span className="weekly-label">Tiny steps</span>
+            <strong>{review.tiny}</strong>
+            <small>{review.full} full {review.full === 1 ? 'step' : 'steps'} this week</small>
+          </div>
+        </div>
+
+        <div className="weekly-slips">
+          {review.slipped.length === 0 ? (
+            <p>No habit slipped this week.</p>
+          ) : (
+            review.slipped.slice(0, 3).map(({ habit, missed }) => (
+              <span key={habit.id}>
+                {habit.name} missed {missed} {missed === 1 ? 'day' : 'days'}
+              </span>
+            ))
+          )}
+        </div>
+
+        <p className="weekly-tip">{weeklyTip(review)}</p>
       </section>
 
       <div className="insight-grid">
