@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Download, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Modal } from '../components/ui'
+import { copyExport, lastBackupLabel, noteBackupDone } from '../lib/backup'
 import { downloadExport, MAX_IMPORT_BYTES, parseImport } from '../lib/io'
 import type { TendState } from '../lib/model'
 
@@ -9,19 +10,34 @@ type DataModalProps = {
   onImport: (state: TendState) => void
   onResetSample: () => void
   onClearAll: () => void
+  onBackupSaved: () => void
   onClose: () => void
 }
 
 type ConfirmAction = 'sample' | 'clear' | null
 
-export function DataModal({ state, onImport, onResetSample, onClearAll, onClose }: DataModalProps) {
+export function DataModal({ state, onImport, onResetSample, onClearAll, onBackupSaved, onClose }: DataModalProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [confirm, setConfirm] = useState<ConfirmAction>(null)
   const [error, setError] = useState('')
+  const [backupNote, setBackupNote] = useState(() => lastBackupLabel(new Date()))
 
   const handleExport = () => {
     setError('')
     downloadExport(state)
+    noteBackupDone(new Date())
+    setBackupNote(lastBackupLabel(new Date()))
+    onBackupSaved()
+  }
+
+  const handleCopy = async () => {
+    setError('')
+    if (await copyExport(state, new Date())) {
+      setBackupNote(lastBackupLabel(new Date()))
+      onBackupSaved()
+    } else {
+      setError('Could not copy the backup. Use the download button instead.')
+    }
   }
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -57,6 +73,8 @@ export function DataModal({ state, onImport, onResetSample, onClearAll, onClose 
         </p>
       </div>
 
+      <p className="data-backup-note">{backupNote}</p>
+
       <div className="data-actions">
         <button type="button" className="data-row" onClick={handleExport}>
           <span className="data-row-icon" aria-hidden="true">
@@ -65,6 +83,16 @@ export function DataModal({ state, onImport, onResetSample, onClearAll, onClose 
           <span className="data-row-text">
             <strong>Export a backup</strong>
             <small>Save your habits, check-ins and energy notes as one JSON file.</small>
+          </span>
+        </button>
+
+        <button type="button" className="data-row" onClick={handleCopy}>
+          <span className="data-row-icon" aria-hidden="true">
+            <Copy size={18} />
+          </span>
+          <span className="data-row-text">
+            <strong>Copy the backup</strong>
+            <small>Put the same backup text on your clipboard. Paste it somewhere safe.</small>
           </span>
         </button>
 
