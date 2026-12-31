@@ -4,6 +4,9 @@ Tend is a calm, private habit tracker. It was inspired by the simple check-ins a
 flexible schedules of **Loop Habit Tracker** on Google Play, then rebuilt with an
 original journal-style interface and its own features.
 
+**Live site:** https://opolis8.github.io/tend/ — the site deploys to GitHub Pages
+on each push to `main`.
+
 ## What makes it different
 
 - **Tiny-step check-ins** — every habit has a hard-day version. A tiny step earns
@@ -74,11 +77,11 @@ sidebar (or the shield button on mobile) can load the sample again or clear it.
 `deploy.json` points at the production build. Run `bun run build`, then deploy
 this folder with Sites. The Worker has no bindings, secrets or database needs.
 Unknown API paths return JSON 404 and every other path falls through to the
-single-page application.
+single-page app.
 
 ## Credits
 
-Interface, copy and code in this project are original. The product reference is
+Interface, copy and code here are original. The product reference is
 [Loop Habit Tracker](https://play.google.com/store/apps/details?id=org.isoron.uhabits)
 (open source, GPLv3): simple habit check-ins, flexible schedules, charts and
 offline privacy.
