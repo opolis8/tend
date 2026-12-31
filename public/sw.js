@@ -50,3 +50,16 @@ self.addEventListener('fetch', (event) => {
     }),
   )
 })
+
+// A reminder click focuses an open Tend window, or opens the app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) return client.focus()
+      }
+      return self.clients.openWindow(self.registration.scope)
+    }),
+  )
+})

@@ -27,7 +27,9 @@ on each push to `main`.
 - **Backfill the last 7 days** — tap any day in the week strip to add or change a
   check-in. Future days are never shown.
 - **Flexible schedules** — daily, weekday, weekend and custom weekday schedules.
-  This web version does not send notifications.
+- **Optional gentle reminders** — pick a time for any habit and allow browser
+  notifications. On due days Tend nudges you once if the habit is still open.
+  It only checks while Tend is open, so a closed browser sends nothing.
 - **Private by design** — no account, no cloud, no tracking. Everything is saved
   in this browser. Export a JSON backup or import one on another device.
 
@@ -59,10 +61,11 @@ bun run preview
 | `src/lib/model.ts` | Habit types, seed garden, local storage, validation, vitality and plant-stage logic |
 | `src/lib/dates.ts` | Local-date helpers, last-7-days strip, Monday-first week grid, formatting |
 | `src/lib/io.ts` | JSON export and validated import |
+| `src/lib/reminders.ts` | Reminder checks, permission helpers and browser notifications |
 | `src/pages/TodayPage.tsx` | Greeting, week strip, energy choice, habit cards with tiny/full check-ins |
 | `src/pages/GardenPage.tsx` | Habit plant cards, stage, vitality, care points and 4-week trace |
 | `src/pages/InsightsPage.tsx` | 30-day summary, daily chart, weekday pattern and garden note |
-| `src/pages/HabitForm.tsx` | Create, edit and remove a habit |
+| `src/pages/HabitForm.tsx` | Create, edit and remove a habit, reminder time and plant choice |
 | `src/pages/DataModal.tsx` | Backups, sample garden and clear-all controls |
 | `src/components/ui.tsx` | Plant illustration, progress ring, accessible modal and toast |
 | `src/worker/index.ts` | Worker entry: health route, JSON 404 for unknown API paths, assets fallback |
@@ -71,6 +74,8 @@ bun run preview
 Data is stored under the `tend:v1` key in `localStorage`. The first visit loads a
 sample garden with three habits and about a month of history. "Your data" in the
 sidebar (or the shield button on mobile) can load the sample again or clear it.
+Reminder times live on each habit; the small once-a-day reminder log sits under
+`tend:reminders:v1` and is not part of a backup.
 
 ## Deploy with Freebuff Sites
 
