@@ -17,6 +17,7 @@ export function exportJson(state: TendState): string {
       habits: state.habits,
       checkins: state.checkins,
       energyByDate: state.energyByDate,
+      notesByDate: state.notesByDate ?? {},
     },
     null,
     2,
