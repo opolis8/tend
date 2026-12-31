@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { BarChart3, CalendarDays, Plus, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react'
+import { Toast, habitStyle } from './components/ui'
+import { DataModal } from './pages/DataModal'
+import { GardenPage } from './pages/GardenPage'
+import { HabitForm } from './pages/HabitForm'
+import { InsightsPage } from './pages/InsightsPage'
+import { TodayPage } from './pages/TodayPage'
+import {
+  createEmptyState,
+  createSeedState,
+  daySummary,
+  getCheckin,
+  ICON_MAP,
+  isDue,
+  loadState,
+  removeHabitFrom,
+  saveState,
+  setCheckinIn,
+  type Checkin,
+  type Energy,
+  type Habit,
+  type TendState,
+} from './lib/model'
+import { todayKey, type DateKey } from './lib/dates'
+
+type Page = 'today' | 'garden' | 'insights'
+
+const NAV: { id: Page; label: string; icon: LucideIcon }[] = [
+  { id: 'today', label: 'Today', icon: CalendarDays },
+  { id: 'garden', label: 'Garden', icon: Sprout },
+  { id: 'insights', label: 'Insights', icon: BarChart3 },
+]
+
+export function App() {
+  const today = todayKey()
+  const [state, setState] = useState<TendState>(() => loadState())
+  const [page, setPage] = useState<Page>('today')
+  const [selectedDate, setSelectedDate] = useState<DateKey>(() => todayKey())
+  const [habitModal, setHabitModal] = useState<{ habit: Habit | null } | null>(null)
+  const [dataOpen, setDataOpen] = useState(false)
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+
+  const toastTimer = useRef<number | null>(null)
+  const mainRef = useRef<HTMLElement>(null)
+
+  const showToast = useCallback((message: string) => {
+    setToast({ id: Date.now(), message })
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
+  }, [])
+
+  useEffect(() => {
+    saveState(state)
+  }, [state])
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    },
+    [],
+  )
+
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+  }, [page])
+
+  const goToPage = (next: Page) => setPage(next)
+
+  const goToToday = () => {
+    setSelectedDate(today)
+    setPage('today')
+  }
+
+  const handleCheckin = (habit: Habit, value: Checkin) => {
+    const current = getCheckin(state, selectedDate, habit.id)
+    const next = current === value ? null : value
+    setState((previous) => setCheckinIn(previous, selectedDate, habit.id, next))
+
+    if (next === 'tiny') showToast('Tiny step logged. That counts.')
+    else if (next === 'full') showToast('Tended. A little more growth.')
+    else showToast('Check-in removed.')
+  }
+
+  const handleEnergy = (energy: Energy) => {
+    setState((previous) => ({
+      ...previous,
+      energyByDate: { ...previous.energyByDate, [selectedDate]: energy },
+    }))
+    if (energy === 'low') showToast('Low energy noted. Tiny steps are plenty today.')
+  }
+
+  const saveHabit = (habit: Habit) => {
+    const wasEditing = habitModal?.habit != null
+    setState((previous) => {
+      const exists = previous.habits.some((item) => item.id === habit.id)
+      return {
+        ...previous,
+        habits: exists
+          ? previous.habits.map((item) => (item.id === habit.id ? habit : item))
+          : [...previous.habits, habit],
+      }
+    })
+    setHabitModal(null)
+
+    if (wasEditing) showToast('Changes saved. Your garden is up to date.')
+    else if (isDue(habit, today)) showToast('Planted. A new thing to tend.')
+    else showToast('Planted. It rests today and returns on its next due day.')
+  }
+
+  const deleteHabit = (habitId: string) => {
+    setState((previous) => removeHabitFrom(previous, habitId))
+    setHabitModal(null)
+    showToast('Habit removed. The rest of your garden is still here.')
+  }
+
+  const importState = (next: TendState) => {
+    setState(next)
+    setSelectedDate(today)
+    setPage('today')
+    setDataOpen(false)
+    showToast('Backup restored. Welcome back to your garden.')
+  }
+
+  const resetSample = () => {
+    setState(createSeedState(today))
+    setSelectedDate(today)
+    setPage('today')
+    setDataOpen(false)
+    showToast('Sample garden loaded.')
+  }
+
+  const clearAll = () => {
+    setState(createEmptyState())
+    setSelectedDate(today)
+    setPage('today')
+    setDataOpen(false)
+    showToast('A clear page. Plant when you are ready.')
+  }
+
+  const jumpToHabit = (habit: Habit) => {
+    setSelectedDate(today)
+    setPage('today')
+    window.setTimeout(() => {
+      document.getElementById(`habit-${habit.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 80)
+  }
+
+  const todaySummary = daySummary(state, today)
+  const remaining = Math.max(0, todaySummary.due - todaySummary.done)
+
+  return (
+    <div className="app">
+      <header className="mobile-top">
+        <button type="button" className="brand brand-mobile" onClick={() => goToPage('today')} aria-label="Tend home">
+          <span className="brand-mark" aria-hidden="true">
+            <Sprout size={18} />
+          </span>
+          <span className="brand-name">
+            tend<span>.</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="round-btn"
+          onClick={() => setDataOpen(true)}
+          aria-label="Your data and backups"
+          title="Your data"
+        >
+          <ShieldCheck size={19} aria-hidden="true" />
+        </button>
+      </header>
+
+      <div className="app-shell">
+        <aside className="sidebar">
+          <button type="button" className="brand" onClick={() => goToPage('today')} aria-label="Tend home">
+            <span className="brand-mark" aria-hidden="true">
+              <Sprout size={22} />
+            </span>
+            <span className="brand-text">
+              <span className="brand-name">
+                tend<span>.</span>
+              </span>
+              <small>a kinder habit garden</small>
+            </span>
+          </button>
+
+          <nav className="side-nav" aria-label="Main navigation">
+            {NAV.map((item) => {
+              const Icon = item.icon
+              const active = page === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-item${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => goToPage(item.id)}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {item.id === 'today' && remaining > 0 && (
+                    <span className="nav-badge" aria-label={`${remaining} still to tend`}>
+                      {remaining}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </nav>
+
+          <div className="side-section">
+            <div className="side-head">
+              <span className="section-kicker">Your garden</span>
+              <span className="side-count">{state.habits.length}</span>
+            </div>
+            {state.habits.length === 0 ? (
+              <p className="side-empty">Nothing planted yet.</p>
+            ) : (
+              <div className="side-habits">
+                {state.habits.map((habit) => {
+                  const Icon = ICON_MAP[habit.icon]
+                  return (
+                    <button
+                      key={habit.id}
+                      type="button"
+                      className="side-habit"
+                      style={habitStyle(habit.color)}
+                      onClick={() => jumpToHabit(habit)}
+                    >
+                      <span className="side-habit-icon" aria-hidden="true">
+                        <Icon size={14} strokeWidth={2} />
+                      </span>
+                      <span className="side-habit-name">{habit.name}</span>
+                      {isDue(habit, today) && (
+                        <span className="side-due-dot" title="Due today" aria-label="Due today" />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="sidebar-foot">
+            <button type="button" className="btn btn-primary side-plant" onClick={() => setHabitModal({ habit: null })}>
+              <Plus size={17} aria-hidden="true" />
+              Plant a habit
+            </button>
+            <button type="button" className="side-data" onClick={() => setDataOpen(true)}>
+              <ShieldCheck size={16} aria-hidden="true" />
+              <span>Your data</span>
+              <small>on this device</small>
+            </button>
+            <p className="side-motto">Small steps, tended daily.</p>
+          </div>
+        </aside>
+
+        <main className="main" ref={mainRef}>
+          <div className="page-wrap">
+            {page === 'today' && (
+              <TodayPage
+                state={state}
+                today={today}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                onCheckin={handleCheckin}
+                onEnergy={handleEnergy}
+                onEditHabit={(habit) => setHabitModal({ habit })}
+                onNewHabit={() => setHabitModal({ habit: null })}
+                onBackToToday={goToToday}
+              />
+            )}
+            {page === 'garden' && (
+              <GardenPage
+                state={state}
+                today={today}
+                onEditHabit={(habit) => setHabitModal({ habit })}
+                onNewHabit={() => setHabitModal({ habit: null })}
+              />
+            )}
+            {page === 'insights' && <InsightsPage state={state} today={today} onGoToday={goToToday} />}
+
+            <footer className="page-foot">
+              <span>Tend · a kinder habit garden</span>
+              <span>Private by design. Saved on this device.</span>
+            </footer>
+          </div>
+        </main>
+      </div>
+
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <button
+          type="button"
+          className={`mobile-nav-item${page === 'today' ? ' is-active' : ''}`}
+          aria-current={page === 'today' ? 'page' : undefined}
+          onClick={() => goToPage('today')}
+        >
+          <CalendarDays size={20} aria-hidden="true" />
+          <span>Today</span>
+          {remaining > 0 && <span className="mobile-badge">{remaining}</span>}
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item${page === 'garden' ? ' is-active' : ''}`}
+          aria-current={page === 'garden' ? 'page' : undefined}
+          onClick={() => goToPage('garden')}
+        >
+          <Sprout size={20} aria-hidden="true" />
+          <span>Garden</span>
+        </button>
+        <button
+          type="button"
+          className="mobile-plant"
+          onClick={() => setHabitModal({ habit: null })}
+          aria-label="Plant a habit"
+        >
+          <span className="mobile-plant-circle" aria-hidden="true">
+            <Plus size={24} />
+          </span>
+          <span>Plant</span>
+        </button>
+        <button
+          type="button"
+          className={`mobile-nav-item${page === 'insights' ? ' is-active' : ''}`}
+          aria-current={page === 'insights' ? 'page' : undefined}
+          onClick={() => goToPage('insights')}
+        >
+          <BarChart3 size={20} aria-hidden="true" />
+          <span>Insights</span>
+        </button>
+      </nav>
+
+      {habitModal && (
+        <HabitForm
+          key={habitModal.habit?.id ?? 'new'}
+          habit={habitModal.habit}
+          today={today}
+          onSave={saveHabit}
+          onDelete={deleteHabit}
+          onClose={() => setHabitModal(null)}
+        />
+      )}
+      {dataOpen && (
+        <DataModal
+          state={state}
+          onImport={importState}
+          onResetSample={resetSample}
+          onClearAll={clearAll}
+          onClose={() => setDataOpen(false)}
+        />
+      )}
+
+      <Toast message={toast?.message ?? null} id={toast?.id} />
+    </div>
+  )
+}
