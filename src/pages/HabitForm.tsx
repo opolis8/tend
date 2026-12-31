@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Check, Leaf, Trash2 } from 'lucide-react'
+import { Archive, Check, Leaf, Trash2 } from 'lucide-react'
 import { Modal, Plant, habitStyle } from '../components/ui'
 import {
   ALL_DAYS,
@@ -9,6 +9,7 @@ import {
   habitPlantKind,
   ICON_MAP,
   ICON_OPTIONS,
+  isPausedOn,
   isReminderTime,
   newId,
   PLANT_KIND_LABELS,
@@ -29,7 +30,7 @@ import {
   notificationPermission,
   type PermissionState,
 } from '../lib/reminders'
-import type { DateKey } from '../lib/dates'
+import { addDays, isValidKey, type DateKey } from '../lib/dates'
 
 type HabitFormProps = {
   /** null plants a new habit; an existing habit opens in edit mode. */
@@ -37,6 +38,7 @@ type HabitFormProps = {
   today: DateKey
   onSave: (habit: Habit) => void
   onDelete: (habitId: string) => void
+  onArchive: (habitId: string) => void
   onClose: () => void
 }
 
@@ -50,7 +52,7 @@ function sameDays(first: readonly number[], second: readonly number[]): boolean 
   return first.length === second.length && first.every((day) => second.includes(day))
 }
 
-export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitFormProps) {
+export function HabitForm({ habit, today, onSave, onDelete, onArchive, onClose }: HabitFormProps) {
   const [habitId] = useState(() => habit?.id ?? newId())
   const [name, setName] = useState(habit?.name ?? '')
   const [tiny, setTiny] = useState(habit?.tiny ?? '')
@@ -63,8 +65,11 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
   const [reminderOn, setReminderOn] = useState(() => habit?.reminderTime != null)
   const [reminderTime, setReminderTime] = useState(() => habit?.reminderTime ?? '09:00')
   const [permission, setPermission] = useState<PermissionState>(() => notificationPermission())
+  const [paused, setPaused] = useState(() => (habit ? isPausedOn(habit, today) : false))
+  const [pausedUntil, setPausedUntil] = useState(() => habit?.pausedUntil ?? addDays(today, 7))
   const [error, setError] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmArchive, setConfirmArchive] = useState(false)
 
   const clearError = () => {
     if (error) setError('')
@@ -102,6 +107,10 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
       setError('Pick at least one day for this habit.')
       return
     }
+    if (habit && paused && (!isValidKey(pausedUntil) || pausedUntil < today)) {
+      setError('Pick a return day for the pause, today or later.')
+      return
+    }
 
     // Ask for notification permission in the same click, but never wait for the
     // answer before saving, so the habit is stored even if the prompt is left open.
@@ -118,6 +127,13 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
       plant,
       days: SCHEDULE_ORDER.filter((day) => days.includes(day)),
       ...(reminderOn && isReminderTime(reminderTime) ? { reminderTime } : {}),
+      ...(habit && paused
+        ? {
+            pausedFrom: habit.pausedFrom && isPausedOn(habit, today) ? habit.pausedFrom : today,
+            pausedUntil,
+          }
+        : {}),
+      ...(habit?.archivedOn ? { archivedOn: habit.archivedOn } : {}),
       createdOn: habit?.createdOn ?? today,
     })
   }
@@ -336,6 +352,43 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
           <p className="field-hint">Reminders are optional. While Tend is open, a browser notification appears at your chosen time on due days.</p>
         </fieldset>
 
+        {habit && (
+          <fieldset className="field schedule-field pause-field">
+            <legend>
+              Rest <span className="label-aside">optional</span>
+            </legend>
+            <div className="reminder-row">
+              <label className="reminder-toggle">
+                <input
+                  type="checkbox"
+                  checked={paused}
+                  onChange={(event) => {
+                    setPaused(event.target.checked)
+                    clearError()
+                  }}
+                />
+                <span>Pause this habit for a while</span>
+              </label>
+              {paused && (
+                <input
+                  type="date"
+                  className="text-input reminder-time"
+                  aria-label="Pause until"
+                  value={pausedUntil}
+                  min={today}
+                  onChange={(event) => setPausedUntil(event.target.value)}
+                  required
+                />
+              )}
+            </div>
+            <p className="field-hint">
+              {paused
+                ? 'Paused days are not due and do not lower vitality. The habit returns on its own after this day. Past check-ins stay.'
+                : 'Going away or unwell? Pause the habit until a chosen day. Paused days are not due and do not lower vitality.'}
+            </p>
+          </fieldset>
+        )}
+
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -356,11 +409,29 @@ export function HabitForm({ habit, today, onSave, onDelete, onClose }: HabitForm
                   </button>
                 </div>
               </div>
+            ) : confirmArchive ? (
+              <div className="delete-confirm">
+                <span>Archive this habit? Its history stays in your garden.</span>
+                <div className="delete-confirm-actions">
+                  <button type="button" className="btn btn-primary btn-small" onClick={() => onArchive(habitId)}>
+                    Yes, archive
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirmArchive(false)}>
+                    Keep it active
+                  </button>
+                </div>
+              </div>
             ) : (
-              <button type="button" className="text-danger remove-link" onClick={() => setConfirmDelete(true)}>
-                <Trash2 size={15} aria-hidden="true" />
-                Remove habit
-              </button>
+              <div className="habit-danger-links">
+                <button type="button" className="archive-link" onClick={() => setConfirmArchive(true)}>
+                  <Archive size={15} aria-hidden="true" />
+                  Archive habit
+                </button>
+                <button type="button" className="text-danger remove-link" onClick={() => setConfirmDelete(true)}>
+                  <Trash2 size={15} aria-hidden="true" />
+                  Remove habit
+                </button>
+              </div>
             )
           ) : (
             <span className="form-foot-note">
