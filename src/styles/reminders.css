@@ -1,0 +1,40 @@
+/* Gentle reminder controls in the habit form. */
+.reminder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.reminder-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-2);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reminder-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--moss);
+}
+
+.reminder-time {
+  width: 150px;
+  height: 42px;
+  padding: 0 12px;
+}
+
+.reminder-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
