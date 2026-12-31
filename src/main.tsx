@@ -14,7 +14,7 @@ createRoot(document.getElementById('root')!).render(
 // It is skipped in development so hot reload is never served from a cache.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
       // The app works normally without offline support.
     })
   })
