@@ -149,6 +149,8 @@ export type Habit = {
   plant?: PlantKind
   /** Weekday numbers, 0 = Sunday … 6 = Saturday. */
   days: number[]
+  /** Optional gentle reminder time as HH:MM in the user's local clock. */
+  reminderTime?: string
   createdOn: DateKey
 }
 
@@ -188,6 +190,12 @@ function isColor(value: unknown): value is string {
 
 function isEnergy(value: unknown): value is Energy {
   return value === 'low' || value === 'steady' || value === 'bright'
+}
+
+const REMINDER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function isReminderTime(value: unknown): value is string {
+  return typeof value === 'string' && REMINDER_TIME_PATTERN.test(value)
 }
 
 function normalizeDays(value: unknown): number[] {
@@ -236,6 +244,7 @@ export function normalizeState(raw: unknown): TendState {
       color: isColor(item.color) ? item.color : DEFAULT_COLOR,
       ...(isPlantKind(item.plant) ? { plant: item.plant } : {}),
       days: days.length > 0 ? days : [...ALL_DAYS],
+      ...(isReminderTime(item.reminderTime) ? { reminderTime: item.reminderTime } : {}),
       createdOn: isValidKey(item.createdOn) ? item.createdOn : todayKey(),
     })
   }
