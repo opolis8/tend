@@ -81,7 +81,7 @@ single-page app.
 
 ## Credits
 
-Interface, copy and code here are original. The product reference is
+Interface, copy and code in this project are original. The product reference is
 [Loop Habit Tracker](https://play.google.com/store/apps/details?id=org.isoron.uhabits)
 (open source, GPLv3): simple habit check-ins, flexible schedules, charts and
 offline privacy.
