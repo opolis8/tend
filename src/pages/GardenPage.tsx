@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { LayoutGrid, Pencil, Plus, Sprout } from 'lucide-react'
+import { LayoutGrid, Pencil, Plus, RotateCcw, Sprout } from 'lucide-react'
 import { Plant, habitStyle } from '../components/ui'
 import {
   habitCarePoints,
@@ -7,6 +7,8 @@ import {
   habitTrace,
   habitVitality,
   ICON_MAP,
+  isArchived,
+  isPausedOn,
   PLANT_KIND_LABELS,
   plantProgress,
   plantStage,
@@ -16,13 +18,14 @@ import {
   type Habit,
   type TendState,
 } from '../lib/model'
-import { formatFull, type DateKey } from '../lib/dates'
+import { formatFull, formatMonthDay, type DateKey } from '../lib/dates'
 
 type GardenPageProps = {
   state: TendState
   today: DateKey
   onEditHabit: (habit: Habit) => void
   onNewHabit: () => void
+  onRestoreHabit: (habitId: string) => void
 }
 
 type GardenView = 'garden' | 'cards'
@@ -379,6 +382,9 @@ function GardenSpotlight({
       <div className="spotlight-meta">
         <span className="stage-pill is-static">{STAGE_LABELS[stage]}</span>
         <span className="plant-kind">{PLANT_KIND_LABELS[kind]}</span>
+        {isPausedOn(habit, today) && (
+          <span className="stage-pill is-static">Paused until {habit.pausedUntil ? formatMonthDay(habit.pausedUntil) : 'later'}</span>
+        )}
         <span className="spotlight-stat">
           <strong>{vitality}%</strong> 30-day vitality
         </span>
@@ -394,7 +400,7 @@ function GardenSpotlight({
   )
 }
 
-export function GardenPage({ state, today, onEditHabit, onNewHabit }: GardenPageProps) {
+export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHabit }: GardenPageProps) {
   const [view, setView] = useState<GardenView>(loadView)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
@@ -406,8 +412,10 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit }: GardenPage
     }
   }, [view])
 
-  const hasHabits = state.habits.length > 0
-  const selected = state.habits.find((habit) => habit.id === selectedId) ?? state.habits[0] ?? null
+  const activeHabits = state.habits.filter((habit) => !isArchived(habit))
+  const archivedHabits = state.habits.filter((habit) => isArchived(habit))
+  const hasHabits = activeHabits.length > 0
+  const selected = activeHabits.find((habit) => habit.id === selectedId) ?? activeHabits[0] ?? null
 
   return (
     <div className="page garden-page">
@@ -435,10 +443,11 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit }: GardenPage
           <div className="empty-plant">
             <Plant stage={0} color="#C9663F" />
           </div>
-          <h3>Nothing has taken root yet.</h3>
+          <h3>{archivedHabits.length > 0 ? 'Everything is resting in the archive.' : 'Nothing has taken root yet.'}</h3>
           <p>
-            Plant one small habit and watch it grow from seed to bloom, one check-in at a time. Each habit gets its
-            own plant: a flower, herb, vine, tree, sunflower, cactus, fern or berry bush.
+            {archivedHabits.length > 0
+              ? 'Restore a habit below to bring its plant back to the garden, or plant something new.'
+              : 'Plant one small habit and watch it grow from seed to bloom, one check-in at a time. Each habit gets its own plant: a flower, herb, vine, tree, sunflower, cactus, fern or berry bush.'}
           </p>
           <button type="button" className="btn btn-primary" onClick={onNewHabit}>
             <Plus size={17} aria-hidden="true" />
@@ -485,13 +494,13 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit }: GardenPage
                 <SceneBackdrop />
                 <div className="garden-scene-head">
                   <span>
-                    {state.habits.length} {state.habits.length === 1 ? 'plant' : 'plants'} in your garden
+                    {activeHabits.length} {activeHabits.length === 1 ? 'plant' : 'plants'} in your garden
                   </span>
                   <small>Tap a plant to see how it grows.</small>
                 </div>
                 <div className="garden-field" role="group" aria-label="Plants in your garden">
                   <div className="garden-plots">
-                    {state.habits.map((habit) => (
+                    {activeHabits.map((habit) => (
                       <PlantPlot
                         key={habit.id}
                         state={state}
@@ -519,12 +528,58 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit }: GardenPage
             </>
           ) : (
             <div className="garden-grid">
-              {state.habits.map((habit) => (
+              {activeHabits.map((habit) => (
                 <GardenCard key={habit.id} state={state} habit={habit} today={today} onEdit={onEditHabit} />
               ))}
             </div>
           )}
         </>
+      )}
+
+      {archivedHabits.length > 0 && (
+        <section className="archived-section" aria-labelledby="archived-title">
+          <div className="section-head">
+            <h2 id="archived-title">Archived habits</h2>
+            <span className="count-note">{archivedHabits.length}</span>
+          </div>
+          <p className="archived-note">Put away, not forgotten. Their history stays here.</p>
+          <div className="archived-list">
+            {archivedHabits.map((habit) => {
+              const Icon = ICON_MAP[habit.icon]
+              return (
+                <article key={habit.id} className="archived-card" style={habitStyle(habit.color)}>
+                  <span className="habit-glyph small" aria-hidden="true">
+                    <Icon size={16} strokeWidth={1.9} />
+                  </span>
+                  <div className="archived-copy">
+                    <strong>{habit.name}</strong>
+                    <small>Archived on {habit.archivedOn ? formatFull(habit.archivedOn) : 'an earlier day'}</small>
+                  </div>
+                  <div className="archived-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small"
+                      onClick={() => onRestoreHabit(habit.id)}
+                      aria-label={`Restore ${habit.name}`}
+                    >
+                      <RotateCcw size={14} aria-hidden="true" />
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => onEditHabit(habit)}
+                      aria-label={`Edit ${habit.name}`}
+                      title="Edit habit"
+                    >
+                      <Pencil size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
       )}
     </div>
   )
