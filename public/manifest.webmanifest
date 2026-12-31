@@ -2,8 +2,8 @@
   "name": "Tend — a kinder habit garden",
   "short_name": "Tend",
   "description": "A calm, private habit garden. Track small steps, grow a plant for every habit, and keep your data on your device.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#F4EFE4",
@@ -11,13 +11,13 @@
   "categories": ["lifestyle", "health", "productivity"],
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icon-maskable.svg",
+      "src": "icon-maskable.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "maskable"

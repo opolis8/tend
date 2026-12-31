@@ -1,6 +1,8 @@
 /* Tend service worker: the app shell loads from the network first and is
-   cached for offline use. Hashed build assets are cached after first use. */
-const CACHE = 'tend-shell-v1'
+   cached for offline use. Hashed build assets are cached after first use.
+   Paths are built from the scope so the app works at / or under a subpath. */
+const CACHE = 'tend-shell-v2'
+const SHELL = new URL('index.html', self.registration.scope).pathname
 
 self.addEventListener('install', () => {
   self.skipWaiting()
@@ -27,10 +29,10 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone()
-          caches.open(CACHE).then((cache) => cache.put('/index.html', copy))
+          caches.open(CACHE).then((cache) => cache.put(SHELL, copy))
           return response
         })
-        .catch(() => caches.match('/index.html')),
+        .catch(() => caches.match(SHELL)),
     )
     return
   }
