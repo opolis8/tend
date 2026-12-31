@@ -79,7 +79,6 @@ export type Energy = (typeof ENERGY_OPTIONS)[number]['id']
 export const STAGE_LABELS = ['Seed', 'Sprout', 'Leafing', 'Budding', 'Blooming', 'Flourishing'] as const
 
 export const PLANT_KINDS = ['flower', 'herb', 'vine', 'tree', 'sunflower', 'cactus', 'fern', 'berry'] as const
-
 export type PlantKind = (typeof PLANT_KINDS)[number]
 
 export const PLANT_KIND_LABELS: Record<PlantKind, string> = {
@@ -151,6 +150,12 @@ export type Habit = {
   days: number[]
   /** Optional gentle reminder time as HH:MM in the user's local clock. */
   reminderTime?: string
+  /** First day of a planned rest, inclusive. */
+  pausedFrom?: DateKey
+  /** Last day of a planned rest, inclusive. */
+  pausedUntil?: DateKey
+  /** Day the habit was put away. History before this day still counts. */
+  archivedOn?: DateKey
   createdOn: DateKey
 }
 
@@ -245,6 +250,10 @@ export function normalizeState(raw: unknown): TendState {
       ...(isPlantKind(item.plant) ? { plant: item.plant } : {}),
       days: days.length > 0 ? days : [...ALL_DAYS],
       ...(isReminderTime(item.reminderTime) ? { reminderTime: item.reminderTime } : {}),
+      ...(isValidKey(item.pausedFrom) && isValidKey(item.pausedUntil) && item.pausedFrom <= item.pausedUntil
+        ? { pausedFrom: item.pausedFrom, pausedUntil: item.pausedUntil }
+        : {}),
+      ...(isValidKey(item.archivedOn) ? { archivedOn: item.archivedOn } : {}),
       createdOn: isValidKey(item.createdOn) ? item.createdOn : todayKey(),
     })
   }
@@ -360,8 +369,26 @@ export function saveState(state: TendState): void {
 /* Selecting and updating                                                     */
 /* -------------------------------------------------------------------------- */
 
+export function isArchived(habit: Habit): boolean {
+  return typeof habit.archivedOn === 'string'
+}
+
+/** True on days inside a planned rest. Paused days are not due. */
+export function isPausedOn(habit: Habit, date: DateKey): boolean {
+  return (
+    typeof habit.pausedFrom === 'string' &&
+    typeof habit.pausedUntil === 'string' &&
+    date >= habit.pausedFrom &&
+    date <= habit.pausedUntil
+  )
+}
+
 export function isDue(habit: Habit, date: DateKey): boolean {
-  return date >= habit.createdOn && habit.days.includes(fromKey(date).getDay())
+  if (date < habit.createdOn) return false
+  if (!habit.days.includes(fromKey(date).getDay())) return false
+  if (isPausedOn(habit, date)) return false
+  if (habit.archivedOn && date >= habit.archivedOn) return false
+  return true
 }
 
 export function getCheckin(state: TendState, date: DateKey, habitId: string): Checkin | null {
@@ -541,6 +568,51 @@ export function bestHabit(state: TendState, endKey: DateKey): { habit: Habit; vi
     if (vitality > (best?.vitality ?? 0)) best = { habit, vitality }
   }
   return best
+}
+
+export type WeekReview = {
+  due: number
+  done: number
+  full: number
+  tiny: number
+  /** The day with the highest share of tending, if any day had a check-in. */
+  bestDay: { date: DateKey; ratio: number } | null
+  /** The day with the lowest share of tending, only when it was not perfect. */
+  hardDay: { date: DateKey; ratio: number } | null
+  /** Habits that missed at least one due day this week, most misses first. */
+  slipped: { habit: Habit; missed: number }[]
+}
+
+/** A simple look back at the last seven days, ending at `endKey`. */
+export function weekReview(state: TendState, endKey: DateKey): WeekReview {
+  let due = 0
+  let done = 0
+  let full = 0
+  let tiny = 0
+  let bestDay: WeekReview['bestDay'] = null
+  let hardDay: WeekReview['hardDay'] = null
+
+  for (const date of lastNDays(endKey, 7)) {
+    const day = daySummary(state, date)
+    due += day.due
+    done += day.done
+    full += day.full
+    tiny += day.tiny
+    if (day.due === 0) continue
+    const ratio = day.ratio
+    if (day.done > 0 && (bestDay === null || ratio > bestDay.ratio)) bestDay = { date, ratio }
+    if (ratio < 1 && (hardDay === null || ratio < hardDay.ratio)) hardDay = { date, ratio }
+  }
+
+  const slipped: WeekReview['slipped'] = []
+  for (const habit of state.habits) {
+    const stats = habitWindowStats(state, habit, endKey, 7)
+    const missed = stats.due - stats.done
+    if (missed > 0) slipped.push({ habit, missed })
+  }
+  slipped.sort((first, second) => second.missed - first.missed)
+
+  return { due, done, full, tiny, bestDay, hardDay, slipped }
 }
 
 export type WeekdayScore = {
