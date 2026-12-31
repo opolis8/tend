@@ -23,6 +23,8 @@ import {
   type TendState,
 } from './lib/model'
 import { todayKey, type DateKey } from './lib/dates'
+import { backupReminderDue, copyExport, daysSinceBackup, noteBackupDone, snoozeBackupReminder } from './lib/backup'
+import { downloadExport } from './lib/io'
 import {
   dueReminders,
   loadReminderLog,
@@ -47,6 +49,10 @@ export function App() {
   const [habitModal, setHabitModal] = useState<{ habit: Habit | null } | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const [backupDays, setBackupDays] = useState<number | null>(() => {
+    const now = new Date()
+    return backupReminderDue(state, now) ? daysSinceBackup(now) : null
+  })
 
   const toastTimer = useRef<number | null>(null)
   const mainRef = useRef<HTMLElement>(null)
@@ -109,6 +115,28 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [showToast])
+
+  const handleDownloadBackup = () => {
+    downloadExport(stateRef.current)
+    noteBackupDone(new Date())
+    setBackupDays(null)
+    showToast('Backup saved. Your garden is safe.')
+  }
+
+  const handleCopyBackup = async () => {
+    if (await copyExport(stateRef.current, new Date())) {
+      setBackupDays(null)
+      showToast('Backup copied. Paste it somewhere safe.')
+    } else {
+      showToast('Could not copy. Use the download button instead.')
+    }
+  }
+
+  const handleSnoozeBackup = () => {
+    snoozeBackupReminder(new Date())
+    setBackupDays(null)
+    showToast('Okay. We will ask again tomorrow.')
+  }
 
   const goToPage = (next: Page) => setPage(next)
 
@@ -303,6 +331,25 @@ export function App() {
 
         <main className="main" ref={mainRef}>
           <div className="page-wrap">
+            {backupDays !== null && (
+              <section className="backup-banner" aria-label="Backup reminder">
+                <div className="backup-banner-text">
+                  <strong>It has been {backupDays} days since your last backup.</strong>
+                  <span>Your garden lives only in this browser. Save a copy to keep it safe.</span>
+                </div>
+                <div className="backup-banner-actions">
+                  <button type="button" className="btn btn-primary btn-small" onClick={handleDownloadBackup}>
+                    Download backup
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={handleCopyBackup}>
+                    Copy backup
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-small" onClick={handleSnoozeBackup}>
+                    Not now
+                  </button>
+                </div>
+              </section>
+            )}
             {page === 'today' && (
               <TodayPage
                 state={state}
@@ -392,6 +439,7 @@ export function App() {
           onImport={importState}
           onResetSample={resetSample}
           onClearAll={clearAll}
+          onBackupSaved={() => setBackupDays(null)}
           onClose={() => setDataOpen(false)}
         />
       )}
