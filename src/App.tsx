@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BarChart3, CalendarDays, Plus, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react'
-import { Toast, habitStyle } from './components/ui'
+import { BarChart3, CalendarDays, Leaf, Plus, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react'
+import { habitStyle } from './components/ui'
 import { DataModal } from './pages/DataModal'
 import { GardenPage } from './pages/GardenPage'
 import { HabitForm } from './pages/HabitForm'
@@ -35,6 +35,35 @@ import {
 
 type Page = 'today' | 'garden' | 'insights'
 
+/** A toast that can carry a short action, such as Undo. */
+function ActionToast({
+  message,
+  id,
+  actionLabel,
+  onAction,
+}: {
+  message: string | null
+  id?: number
+  actionLabel?: string | null
+  onAction?: (() => void) | null
+}) {
+  return (
+    <div className="toast-wrap" aria-live="polite" aria-atomic="true">
+      {message && (
+        <div className="toast" key={id}>
+          <Leaf size={15} aria-hidden="true" />
+          <span>{message}</span>
+          {actionLabel && onAction && (
+            <button type="button" className="toast-action" onClick={onAction}>
+              {actionLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const NAV: { id: Page; label: string; icon: LucideIcon }[] = [
   { id: 'today', label: 'Today', icon: CalendarDays },
   { id: 'garden', label: 'Garden', icon: Sprout },
@@ -48,7 +77,12 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState<DateKey>(() => todayKey())
   const [habitModal, setHabitModal] = useState<{ habit: Habit | null } | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+  const [toast, setToast] = useState<{
+    id: number
+    message: string
+    actionLabel?: string | null
+    onAction?: (() => void) | null
+  } | null>(null)
   const [backupDays, setBackupDays] = useState<number | null>(() => {
     const now = new Date()
     return backupReminderDue(state, now) ? daysSinceBackup(now) : null
@@ -59,11 +93,34 @@ export function App() {
   const stateRef = useRef(state)
   stateRef.current = state
 
-  const showToast = useCallback((message: string) => {
-    setToast({ id: Date.now(), message })
-    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
-  }, [])
+  const showToast = useCallback(
+    (message: string, options?: { actionLabel?: string; onAction?: () => void; duration?: number }) => {
+      setToast({
+        id: Date.now(),
+        message,
+        actionLabel: options?.actionLabel ?? null,
+        onAction: options?.onAction ?? null,
+      })
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+      toastTimer.current = window.setTimeout(() => setToast(null), options?.duration ?? 2800)
+    },
+    [],
+  )
+
+  // A short undo window for actions that throw something away.
+  const undoToast = useCallback(
+    (message: string, previous: TendState) => {
+      showToast(message, {
+        actionLabel: 'Undo',
+        duration: 8000,
+        onAction: () => {
+          setState(previous)
+          showToast('Undone. Nothing was lost.')
+        },
+      })
+    },
+    [showToast],
+  )
 
   useEffect(() => {
     saveState(state)
@@ -182,33 +239,68 @@ export function App() {
   }
 
   const deleteHabit = (habitId: string) => {
-    setState((previous) => removeHabitFrom(previous, habitId))
+    const previous = stateRef.current
+    setState((current) => removeHabitFrom(current, habitId))
     setHabitModal(null)
-    showToast('Habit removed. The rest of your garden is still here.')
+    undoToast('Habit removed. The rest of your garden is still here.', previous)
+  }
+
+  const archiveHabit = (habitId: string) => {
+    const habit = stateRef.current.habits.find((item) => item.id === habitId)
+    if (!habit) return
+    setState((previous) => ({
+      ...previous,
+      habits: previous.habits.map((item) =>
+        item.id === habitId ? { ...item, archivedOn: today, pausedFrom: undefined, pausedUntil: undefined } : item,
+      ),
+    }))
+    setHabitModal(null)
+    showToast(`${habit.name} is archived. Its history is safe in your garden.`)
+  }
+
+  const restoreHabit = (habitId: string) => {
+    const habit = stateRef.current.habits.find((item) => item.id === habitId)
+    if (!habit) return
+    setState((previous) => ({
+      ...previous,
+      habits: previous.habits.map((item) => {
+        if (item.id !== habitId) return item
+        const restored = { ...item }
+        delete restored.archivedOn
+        return restored
+      }),
+    }))
+    showToast(`${habit.name} is back in your garden.`)
   }
 
   const importState = (next: TendState) => {
+    const previous = stateRef.current
+    // Keep a safety file of the current garden before another one replaces it.
+    downloadExport(previous)
+    noteBackupDone(new Date())
     setState(next)
     setSelectedDate(today)
     setPage('today')
     setDataOpen(false)
-    showToast('Backup restored. Welcome back to your garden.')
+    undoToast('Backup restored. The old garden was saved as a file.', previous)
   }
 
   const resetSample = () => {
+    const previous = stateRef.current
     setState(createSeedState(today))
     setSelectedDate(today)
     setPage('today')
     setDataOpen(false)
-    showToast('Sample garden loaded.')
+    undoToast('Sample garden loaded.', previous)
   }
 
   const clearAll = () => {
+    const previous = stateRef.current
     setState(createEmptyState())
     setSelectedDate(today)
     setPage('today')
     setDataOpen(false)
-    showToast('A clear page. Plant when you are ready.')
+    undoToast('A clear page. Plant when you are ready.', previous)
   }
 
   const jumpToHabit = (habit: Habit) => {
@@ -369,6 +461,7 @@ export function App() {
                 today={today}
                 onEditHabit={(habit) => setHabitModal({ habit })}
                 onNewHabit={() => setHabitModal({ habit: null })}
+                onRestoreHabit={restoreHabit}
               />
             )}
             {page === 'insights' && <InsightsPage state={state} today={today} onGoToday={goToToday} />}
@@ -430,6 +523,7 @@ export function App() {
           today={today}
           onSave={saveHabit}
           onDelete={deleteHabit}
+          onArchive={archiveHabit}
           onClose={() => setHabitModal(null)}
         />
       )}
@@ -444,7 +538,12 @@ export function App() {
         />
       )}
 
-      <Toast message={toast?.message ?? null} id={toast?.id} />
+      <ActionToast
+        message={toast?.message ?? null}
+        id={toast?.id}
+        actionLabel={toast?.actionLabel ?? null}
+        onAction={toast?.onAction ?? null}
+      />
     </div>
   )
 }
