@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Archive, Check, Leaf, Trash2 } from 'lucide-react'
+import { Archive, CalendarPlus, Check, Leaf, Trash2 } from 'lucide-react'
 import { Modal, Plant, habitStyle } from '../components/ui'
 import {
   ALL_DAYS,
@@ -30,6 +30,7 @@ import {
   notificationPermission,
   type PermissionState,
 } from '../lib/reminders'
+import { downloadRemindersIcs } from '../lib/calendar'
 import { addDays, isValidKey, type DateKey } from '../lib/dates'
 
 type HabitFormProps = {
@@ -94,6 +95,25 @@ export function HabitForm({ habit, today, onSave, onDelete, onArchive, onClose }
     const current = notificationPermission()
     setPermission(current)
     if (current === 'default') setPermission(await askNotificationPermission())
+  }
+
+  const downloadCalendar = () => {
+    const draft: Habit = {
+      id: habitId,
+      name: name.trim() || 'Habit',
+      tiny: tiny.trim() || 'Show up, gently',
+      icon,
+      color,
+      plant,
+      days: SCHEDULE_ORDER.filter((day) => days.includes(day)),
+      ...(isReminderTime(reminderTime) ? { reminderTime } : {}),
+      createdOn: habit?.createdOn ?? today,
+    }
+    if (draft.days.length === 0) {
+      setError('Pick at least one day for this habit.')
+      return
+    }
+    downloadRemindersIcs([draft])
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -350,6 +370,18 @@ export function HabitForm({ habit, today, onSave, onDelete, onArchive, onClose }
             </div>
           )}
           <p className="field-hint">Reminders are optional. While Tend is open, a browser notification appears at your chosen time on due days.</p>
+          {reminderOn && isReminderTime(reminderTime) && (
+            <div className="calendar-row">
+              <button type="button" className="btn btn-ghost btn-small" onClick={downloadCalendar}>
+                <CalendarPlus size={15} aria-hidden="true" />
+                Add to phone calendar
+              </button>
+              <span className="calendar-hint">
+                The phone calendar rings at this time even when Tend is closed. It repeats weekly on the chosen days.
+                Remove the event in your calendar if you pause or remove this habit.
+              </span>
+            </div>
+          )}
         </fieldset>
 
         {habit && (
