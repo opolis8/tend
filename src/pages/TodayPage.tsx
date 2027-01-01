@@ -12,6 +12,7 @@ import {
   isDue,
   isPausedOn,
   habitPlantKind,
+  noteForDate,
   plantStage,
   WEEKDAY_NARROW,
   type Checkin,
@@ -39,6 +40,7 @@ type TodayPageProps = {
   onSelectDate: (date: DateKey) => void
   onCheckin: (habit: Habit, value: Checkin) => void
   onEnergy: (energy: Energy) => void
+  onNote: (date: DateKey, text: string) => void
   onEditHabit: (habit: Habit) => void
   onNewHabit: () => void
   onBackToToday: () => void
@@ -187,6 +189,7 @@ export function TodayPage({
   onSelectDate,
   onCheckin,
   onEnergy,
+  onNote,
   onEditHabit,
   onNewHabit,
   onBackToToday,
@@ -264,6 +267,7 @@ export function TodayPage({
           </section>
 
           {isToday ? (
+            <>
             <section className="energy-card" aria-labelledby="energy-title">
               <div className="energy-head">
                 <div>
@@ -293,6 +297,23 @@ export function TodayPage({
                 This only changes how Tend nudges you. Every check-in still counts the same.
               </p>
             </section>
+            <section className="card note-card" aria-labelledby="note-title">
+              <label className="section-kicker" id="note-title" htmlFor="daily-note">
+                One line about today
+              </label>
+              <input
+                id="daily-note"
+                className="text-input note-input"
+                type="text"
+                value={noteForDate(state, today)}
+                onChange={(event) => onNote(today, event.target.value)}
+                maxLength={140}
+                placeholder="e.g. Tired, but I showed up."
+                autoComplete="off"
+              />
+              <p className="field-hint">A few words for your weekly review. Only you can see it.</p>
+            </section>
+            </>
           ) : (
             <div className="backfill-note">
               <span className="backfill-icon" aria-hidden="true">
