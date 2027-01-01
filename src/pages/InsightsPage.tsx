@@ -1,4 +1,5 @@
 import { Printer, Share2, Sparkles, Sprout } from 'lucide-react'
+import { MonthHistory } from '../components/MonthHistory'
 import {
   bestHabit,
   careTotals,
@@ -247,6 +248,8 @@ export function InsightsPage({ state, today, onGoToday, onToast }: InsightsPageP
           </button>
         </div>
       </section>
+
+      <MonthHistory state={state} today={today} />
 
       <div className="insight-grid">
         <section className="card chart-card" aria-labelledby="chart-title">
