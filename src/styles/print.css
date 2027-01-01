@@ -1,0 +1,91 @@
+/* Print sheet for the weekly summary. Hidden on screen. */
+.week-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 18mm;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .app > *:not(.week-print) {
+    display: none !important;
+  }
+
+  .week-print {
+    display: block;
+    padding: 0;
+    color: #1c1a16;
+    font-family: 'DM Sans', system-ui, sans-serif;
+  }
+
+  .week-print-kicker {
+    margin: 0 0 4px;
+    color: #3f6b50;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .week-print h1 {
+    margin: 0;
+    font-family: 'Fraunces', Georgia, serif;
+    font-size: 34px;
+    font-weight: 600;
+  }
+
+  .week-print-range {
+    margin: 4px 0 18px;
+    color: #5c574c;
+    font-size: 13px;
+  }
+
+  .week-print-total {
+    margin: 0 0 14px;
+    font-size: 14px;
+  }
+
+  .week-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .week-print-table th,
+  .week-print-table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid #ddd5c5;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .week-print-table th {
+    color: #5c574c;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .week-print-slips {
+    margin: 14px 0 4px;
+    font-size: 13px;
+  }
+
+  .week-print-tip {
+    margin: 8px 0 22px;
+    color: #3f4a3f;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .week-print-foot {
+    margin: 0;
+    color: #8a8375;
+    font-size: 11px;
+  }
+}
