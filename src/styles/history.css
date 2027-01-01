@@ -1,0 +1,288 @@
+/* Month history: a calendar heat map and a day detail panel on Insights. */
+.history-card {
+  margin-bottom: 24px;
+  padding: 24px 26px;
+}
+
+.history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.history-head h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.history-nav {
+  display: flex;
+  gap: 8px;
+}
+
+.history-nav .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.history-summary {
+  margin-bottom: 16px;
+  color: var(--ink-2);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.history-weekdays,
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.history-weekdays {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.history-cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  max-height: 46px;
+  margin: 0 auto;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: transform 0.15s var(--ease), border-color 0.15s ease;
+}
+
+.history-cell:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.history-cell.is-blank {
+  visibility: hidden;
+}
+
+.history-cell[data-mark='full'] {
+  background: var(--moss);
+  color: #fffdf8;
+}
+
+.history-cell[data-mark='some'] {
+  background: var(--moss-soft);
+  color: var(--moss-deep);
+}
+
+.history-cell[data-mark='none'] {
+  background: var(--paper-deep);
+  color: var(--muted);
+}
+
+.history-cell[data-mark='rest'] {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.history-cell[data-mark='future'] {
+  background: transparent;
+  color: var(--faint);
+  opacity: 0.5;
+  cursor: default;
+}
+
+.history-cell.has-note::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--terracotta);
+}
+
+.history-cell[data-mark='full'].has-note::after {
+  background: #ffd9a8;
+}
+
+.history-cell.is-selected {
+  outline: 2px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.history-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.history-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-legend i {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.history-legend i[data-mark='full'] {
+  background: var(--moss);
+  border-color: var(--moss);
+}
+
+.history-legend i[data-mark='some'] {
+  background: var(--moss-soft);
+  border-color: var(--moss-soft);
+}
+
+.history-legend i[data-mark='none'] {
+  background: var(--paper-deep);
+}
+
+.history-detail {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card-strong);
+}
+
+.history-detail-head strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.history-detail-head span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.history-habits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-habits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+}
+
+.history-habit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--habit) 16%, #fffdf8);
+  color: var(--habit);
+}
+
+.history-habits em {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-style: normal;
+}
+
+.history-note {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.history-note.is-empty {
+  margin-top: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.history-notes {
+  margin-top: 18px;
+}
+
+.history-notes ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-notes button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.history-notes button:hover {
+  background: var(--moss-soft);
+}
+
+.history-notes button span {
+  margin-right: 6px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .history-card {
+    padding: 18px 16px;
+  }
+
+  .history-cell {
+    max-height: 40px;
+    border-radius: 10px;
+  }
+}
