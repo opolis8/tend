@@ -8,5 +8,12 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tend-sync",
+      "database_id": "f1cd920c-3418-4519-93da-2c1e5d001f13"
+    }
+  ],
   "observability": { "enabled": true }
 }

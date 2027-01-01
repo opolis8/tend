@@ -30,8 +30,14 @@ on each push to `main`.
 - **Optional gentle reminders** — pick a time for any habit and allow browser
   notifications. On due days Tend nudges you once if the habit is still open.
   It only checks while Tend is open, so a closed browser sends nothing.
-- **Private by design** — no account, no cloud, no tracking. Everything is saved
-  in this browser. Export a JSON backup or import one on another device.
+- **Look back over months** — the Insights page has a month calendar. Tap a
+  day to see its check-ins and note. Notes from that month are listed below it.
+- **Optional sync between devices** — share one garden between a phone and a
+  computer with a sync code and a passphrase. Tend scrambles the garden on the
+  device before it leaves, so the sync service only stores data it cannot read.
+  There is no account. Sync is off until you turn it on.
+- **Private by design** — no account, no tracking. Everything is saved in this
+  browser. Export a JSON backup or import one on another device.
 
 It works as an installable web app: a manifest, icons and a service worker let
 it open offline after the first visit.
@@ -41,8 +47,8 @@ it open offline after the first visit.
 - React 19 + TypeScript + Vite 8
 - Plain CSS with design tokens (no UI framework)
 - `lucide-react` icons
-- Hono Worker that serves the static build and a small `/api/health` route
-- No database, auth or external API
+- Hono Worker that serves the static build, a health route and the encrypted sync API
+- D1 stores only encrypted sync blobs. No accounts, no tracking, no external API
 
 ## Run it
 
@@ -61,28 +67,28 @@ bun run preview
 | `src/lib/model.ts` | Habit types, seed garden, local storage, validation, vitality and plant-stage logic |
 | `src/lib/dates.ts` | Local-date helpers, last-7-days strip, Monday-first week grid, formatting |
 | `src/lib/io.ts` | JSON export and validated import |
-| `src/lib/reminders.ts` | Reminder checks, permission helpers and browser notifications |
 | `src/pages/TodayPage.tsx` | Greeting, week strip, energy choice, habit cards with tiny/full check-ins |
 | `src/pages/GardenPage.tsx` | Habit plant cards, stage, vitality, care points and 4-week trace |
 | `src/pages/InsightsPage.tsx` | 30-day summary, daily chart, weekday pattern and garden note |
-| `src/pages/HabitForm.tsx` | Create, edit and remove a habit, reminder time and plant choice |
-| `src/pages/DataModal.tsx` | Backups, sample garden and clear-all controls |
+| `src/pages/HabitForm.tsx` | Create, edit and remove a habit |
+| `src/pages/DataModal.tsx` | Backups, sync, sample garden and clear-all controls |
+| `src/lib/history.ts` | Month grid, month totals and month notes for the history view |
+| `src/components/MonthHistory.tsx` | Month calendar with a day detail panel |
+| `src/lib/sync.ts` | Encrypted sync: keys, push and pull, and the merge of two gardens |
 | `src/components/ui.tsx` | Plant illustration, progress ring, accessible modal and toast |
-| `src/worker/index.ts` | Worker entry: health route, JSON 404 for unknown API paths, assets fallback |
+| `src/worker/index.ts` | Worker entry: health route, encrypted sync API (D1), JSON 404 for unknown API paths, assets fallback |
 | `public/` | PWA manifest, icons and offline service worker |
 
 Data is stored under the `tend:v1` key in `localStorage`. The first visit loads a
 sample garden with three habits and about a month of history. "Your data" in the
 sidebar (or the shield button on mobile) can load the sample again or clear it.
-Reminder times live on each habit; the small once-a-day reminder log sits under
-`tend:reminders:v1` and is not part of a backup.
 
 ## Deploy with Freebuff Sites
 
 `deploy.json` points at the production build. Run `bun run build`, then deploy
-this folder with Sites. The Worker has no bindings, secrets or database needs.
-Unknown API paths return JSON 404 and every other path falls through to the
-single-page app.
+this folder with Sites. Sync needs the D1 binding `DB` (add D1 storage in Sites).
+Without it the app still works; sync shows a short error. Unknown API paths
+return JSON 404 and every other path falls through to the single-page app.
 
 ## Credits
 
