@@ -79,6 +79,7 @@ export type Energy = (typeof ENERGY_OPTIONS)[number]['id']
 export const STAGE_LABELS = ['Seed', 'Sprout', 'Leafing', 'Budding', 'Blooming', 'Flourishing'] as const
 
 export const PLANT_KINDS = ['flower', 'herb', 'vine', 'tree', 'sunflower', 'cactus', 'fern', 'berry'] as const
+
 export type PlantKind = (typeof PLANT_KINDS)[number]
 
 export const PLANT_KIND_LABELS: Record<PlantKind, string> = {
@@ -165,6 +166,8 @@ export type TendState = {
   checkins: Record<string, Partial<Record<string, Checkin>>>
   /** date -> chosen energy level */
   energyByDate: Record<string, Energy>
+  /** date -> one short line about that day */
+  notesByDate: Record<string, string>
 }
 
 /* -------------------------------------------------------------------------- */
@@ -281,11 +284,22 @@ export function normalizeState(raw: unknown): TendState {
     }
   }
 
-  return { habits, checkins, energyByDate }
+  const notesByDate: Record<string, string> = {}
+  const rawNotes = asRecord(record.notesByDate)
+  if (rawNotes) {
+    for (const [date, value] of Object.entries(rawNotes)) {
+      if (isValidKey(date) && typeof value === 'string') {
+        const line = value.trim().slice(0, 140)
+        if (line) notesByDate[date] = line
+      }
+    }
+  }
+
+  return { habits, checkins, energyByDate, notesByDate }
 }
 
 export function createEmptyState(): TendState {
-  return { habits: [], checkins: {}, energyByDate: {} }
+  return { habits: [], checkins: {}, energyByDate: {}, notesByDate: {} }
 }
 
 /** A lived-in sample garden relative to today, so the app never opens blank. */
@@ -322,6 +336,7 @@ export function createSeedState(today: DateKey): TendState {
     ],
     checkins: {},
     energyByDate: { [today]: 'steady' },
+    notesByDate: {},
   }
 
   for (let ago = 35; ago >= 1; ago -= 1) {
@@ -405,6 +420,20 @@ export function setCheckinIn(state: TendState, date: DateKey, habitId: string, v
   else delete checkins[date]
 
   return { ...state, checkins }
+}
+
+/** The one-line note for a day, or an empty string. */
+export function noteForDate(state: TendState, date: DateKey): string {
+  return state.notesByDate?.[date] ?? ''
+}
+
+/** Save or clear the one-line note for a day. */
+export function setNoteIn(state: TendState, date: DateKey, text: string): TendState {
+  const line = text.trim().slice(0, 140)
+  const notesByDate = { ...(state.notesByDate ?? {}) }
+  if (line) notesByDate[date] = line
+  else delete notesByDate[date]
+  return { ...state, notesByDate }
 }
 
 export function removeHabitFrom(state: TendState, habitId: string): TendState {
