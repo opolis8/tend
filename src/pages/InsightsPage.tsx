@@ -1,9 +1,10 @@
-import { Sparkles, Sprout } from 'lucide-react'
+import { Printer, Share2, Sparkles, Sprout } from 'lucide-react'
 import {
   bestHabit,
   careTotals,
   daySummary,
   ICON_MAP,
+  noteForDate,
   overallVitality,
   WEEKDAY_NAMES,
   weekdayScores,
@@ -12,12 +13,14 @@ import {
   type WeekReview,
 } from '../lib/model'
 import { formatFull, formatMonthDay, lastNDays, weekdayName, type DateKey } from '../lib/dates'
+import { weekSummaryText } from '../lib/summary'
 import { habitStyle } from '../components/ui'
 
 type InsightsPageProps = {
   state: TendState
   today: DateKey
   onGoToday: () => void
+  onToast: (message: string) => void
 }
 
 function gardenNote(best: ReturnType<typeof bestHabit>, totals: { full: number; tiny: number }): string {
@@ -43,7 +46,7 @@ function weeklyTip(review: WeekReview): string {
   return 'A steady week. Keep the tiny step close for busy days.'
 }
 
-export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
+export function InsightsPage({ state, today, onGoToday, onToast }: InsightsPageProps) {
   if (state.habits.length === 0) {
     return (
       <div className="page insights-page">
@@ -77,6 +80,31 @@ export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
   const best = bestHabit(state, today)
   const note = gardenNote(best, totals)
   const review = weekReview(state, today)
+  const weekNotes = lastNDays(today, 7)
+    .map((date) => ({ date, text: noteForDate(state, date) }))
+    .filter((item) => item.text.length > 0)
+
+  const handleShare = async () => {
+    const text = weekSummaryText(state, today)
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: 'My week in Tend', text })
+        return
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return
+      }
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        onToast('Week summary copied. Paste it where you like.')
+        return
+      }
+    } catch {
+      // Fall through to the message below.
+    }
+    onToast('Could not share here. Use Print week instead.')
+  }
 
   const topDay = pattern.reduce<(typeof pattern)[number] | null>((top, day) => {
     if (day.score === null) return top
@@ -196,6 +224,28 @@ export function InsightsPage({ state, today, onGoToday }: InsightsPageProps) {
         </div>
 
         <p className="weekly-tip">{weeklyTip(review)}</p>
+
+        {weekNotes.length > 0 && (
+          <ul className="weekly-notes" aria-label="Notes from this week">
+            {weekNotes.map((item) => (
+              <li key={item.date}>
+                <span>{formatMonthDay(item.date)}</span>
+                {item.text}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="weekly-actions">
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => window.print()}>
+            <Printer size={15} aria-hidden="true" />
+            Print week
+          </button>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => void handleShare()}>
+            <Share2 size={15} aria-hidden="true" />
+            Share week
+          </button>
+        </div>
       </section>
 
       <div className="insight-grid">
