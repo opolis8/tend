@@ -157,6 +157,8 @@ export type Habit = {
   pausedUntil?: DateKey
   /** Day the habit was put away. History before this day still counts. */
   archivedOn?: DateKey
+  /** When the habit was last edited. Helps sync keep the newer edit. */
+  updatedAt?: string
   createdOn: DateKey
 }
 
@@ -257,6 +259,7 @@ export function normalizeState(raw: unknown): TendState {
         ? { pausedFrom: item.pausedFrom, pausedUntil: item.pausedUntil }
         : {}),
       ...(isValidKey(item.archivedOn) ? { archivedOn: item.archivedOn } : {}),
+      ...(typeof item.updatedAt === 'string' && item.updatedAt.length <= 40 ? { updatedAt: item.updatedAt } : {}),
       createdOn: isValidKey(item.createdOn) ? item.createdOn : todayKey(),
     })
   }
