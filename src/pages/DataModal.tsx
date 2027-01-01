@@ -1,8 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Copy, Download, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Bell, Copy, Download, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Modal } from '../components/ui'
 import { copyExport, lastBackupLabel, noteBackupDone } from '../lib/backup'
 import { downloadExport, MAX_IMPORT_BYTES, parseImport } from '../lib/io'
+import { loadReminderSettings, saveReminderSettings, type ReminderSettings } from '../lib/reminders'
+import { canInstall, installTip, promptInstall } from '../lib/install'
 import type { TendState } from '../lib/model'
 
 type DataModalProps = {
@@ -21,6 +23,16 @@ export function DataModal({ state, onImport, onResetSample, onClearAll, onBackup
   const [confirm, setConfirm] = useState<ConfirmAction>(null)
   const [error, setError] = useState('')
   const [backupNote, setBackupNote] = useState(() => lastBackupLabel(new Date()))
+  const [settings, setSettings] = useState<ReminderSettings>(() => loadReminderSettings())
+  const [offerInstall, setOfferInstall] = useState(() => canInstall())
+
+  const updateSettings = (patch: Partial<ReminderSettings>) => {
+    setSettings((previous) => {
+      const next = { ...previous, ...patch }
+      saveReminderSettings(next)
+      return next
+    })
+  }
 
   const handleExport = () => {
     setError('')
@@ -126,6 +138,67 @@ export function DataModal({ state, onImport, onResetSample, onClearAll, onBackup
         <p className="form-error" role="alert">
           {error}
         </p>
+      )}
+
+      <div className="data-divider" />
+      <p className="section-kicker">Gentle reminders</p>
+      <div className="quiet-box">
+        <label className="reminder-toggle">
+          <input
+            type="checkbox"
+            checked={settings.quietOn}
+            onChange={(event) => updateSettings({ quietOn: event.target.checked })}
+          />
+          <span>Quiet hours</span>
+        </label>
+        {settings.quietOn && (
+          <div className="quiet-times">
+            <label>
+              From
+              <input
+                type="time"
+                className="text-input reminder-time"
+                value={settings.quietFrom}
+                onChange={(event) => updateSettings({ quietFrom: event.target.value })}
+              />
+            </label>
+            <label>
+              Until
+              <input
+                type="time"
+                className="text-input reminder-time"
+                value={settings.quietTo}
+                onChange={(event) => updateSettings({ quietTo: event.target.value })}
+              />
+            </label>
+          </div>
+        )}
+        <p className="field-hint">
+          No nudges during quiet hours. A reminder that falls inside them waits until quiet hours end, and is skipped
+          if you already tended the habit.
+        </p>
+      </div>
+
+      <div className="data-divider" />
+      <p className="section-kicker">Tend on your phone</p>
+      <p className="data-install-note">{installTip()}</p>
+      {offerInstall && (
+        <button
+          type="button"
+          className="data-row"
+          onClick={async () => {
+            await promptInstall()
+            setOfferInstall(false)
+          }}
+        >
+          <span className="data-row-icon" aria-hidden="true">
+            <Bell size={18} />
+          </span>
+          <span className="data-row-text">
+            <strong>Install Tend</strong>
+            <small>Add Tend to your home screen for a full-screen app with reminders.</small>
+          </span>
+        </button>
       )}
 
       <div className="data-divider" />
