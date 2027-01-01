@@ -6,6 +6,8 @@ import { GardenPage } from './pages/GardenPage'
 import { HabitForm } from './pages/HabitForm'
 import { InsightsPage } from './pages/InsightsPage'
 import { TodayPage } from './pages/TodayPage'
+import { WelcomeModal } from './pages/WelcomeModal'
+import { WeekPrint } from './components/WeekPrint'
 import {
   createEmptyState,
   createSeedState,
@@ -17,6 +19,7 @@ import {
   removeHabitFrom,
   saveState,
   setCheckinIn,
+  setNoteIn,
   type Checkin,
   type Energy,
   type Habit,
@@ -31,7 +34,9 @@ import {
   notificationPermission,
   saveReminderLog,
   showHabitReminder,
+  snoozeHabit,
 } from './lib/reminders'
+import { hasWelcomed, markWelcomed } from './lib/install'
 
 type Page = 'today' | 'garden' | 'insights'
 
@@ -77,6 +82,7 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState<DateKey>(() => todayKey())
   const [habitModal, setHabitModal] = useState<{ habit: Habit | null } | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
+  const [welcomeOpen, setWelcomeOpen] = useState(() => !hasWelcomed())
   const [toast, setToast] = useState<{
     id: number
     message: string
@@ -157,6 +163,14 @@ export function App() {
           due.length === 1
             ? `A gentle nudge: ${first.name} is waiting for a tiny step.`
             : `A gentle nudge: ${due.length} habits are waiting for a tiny step.`,
+          {
+            actionLabel: 'Snooze 30 min',
+            duration: 8000,
+            onAction: () => {
+              snoozeHabit(loadReminderLog(), first.id, new Date())
+              showToast('Okay. We will nudge you again in 30 minutes.')
+            },
+          },
         )
       }
     }
@@ -218,6 +232,10 @@ export function App() {
       energyByDate: { ...previous.energyByDate, [selectedDate]: energy },
     }))
     if (energy === 'low') showToast('Low energy noted. Tiny steps are plenty today.')
+  }
+
+  const handleNote = (date: DateKey, text: string) => {
+    setState((previous) => setNoteIn(previous, date, text))
   }
 
   const saveHabit = (habit: Habit) => {
@@ -450,6 +468,7 @@ export function App() {
                 onSelectDate={setSelectedDate}
                 onCheckin={handleCheckin}
                 onEnergy={handleEnergy}
+                onNote={handleNote}
                 onEditHabit={(habit) => setHabitModal({ habit })}
                 onNewHabit={() => setHabitModal({ habit: null })}
                 onBackToToday={goToToday}
@@ -464,7 +483,9 @@ export function App() {
                 onRestoreHabit={restoreHabit}
               />
             )}
-            {page === 'insights' && <InsightsPage state={state} today={today} onGoToday={goToToday} />}
+            {page === 'insights' && (
+              <InsightsPage state={state} today={today} onGoToday={goToToday} onToast={showToast} />
+            )}
 
             <footer className="page-foot">
               <span>Tend · a kinder habit garden</span>
@@ -544,6 +565,17 @@ export function App() {
         actionLabel={toast?.actionLabel ?? null}
         onAction={toast?.onAction ?? null}
       />
+
+      {page === 'insights' && <WeekPrint state={state} today={today} />}
+
+      {welcomeOpen && (
+        <WelcomeModal
+          onClose={() => {
+            markWelcomed()
+            setWelcomeOpen(false)
+          }}
+        />
+      )}
     </div>
   )
 }
