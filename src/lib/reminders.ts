@@ -5,14 +5,65 @@
 // gentle in-app note otherwise. There is no server and no push service.
 import type { DateKey } from './dates'
 import { toKey } from './dates'
-import { getCheckin, isDue, type Habit, type TendState } from './model'
+import { getCheckin, isDue, isReminderTime, type Habit, type TendState } from './model'
 
 const LOG_KEY = 'tend:reminders:v1'
+const SETTINGS_KEY = 'tend:reminder-settings:v1'
+
+/** How long a snoozed reminder waits before it can nudge again. */
+export const SNOOZE_MS = 30 * 60 * 1000
 
 export type PermissionState = 'granted' | 'denied' | 'default' | 'unsupported'
 
-/** habit id -> date key of the last reminder shown for that habit. */
-export type ReminderLog = Record<string, DateKey>
+/**
+ * habit id -> date key of the last reminder shown for that habit.
+ * A snoozed habit holds an ISO time instead, until that time has passed.
+ */
+export type ReminderLog = Record<string, string>
+
+export type ReminderSettings = {
+  /** When true, no nudges are shown between quietFrom and quietTo. */
+  quietOn: boolean
+  quietFrom: string
+  quietTo: string
+}
+
+const DEFAULT_SETTINGS: ReminderSettings = { quietOn: false, quietFrom: '21:00', quietTo: '07:00' }
+
+export function loadReminderSettings(): ReminderSettings {
+  if (typeof window === 'undefined') return { ...DEFAULT_SETTINGS }
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY)
+    if (!raw) return { ...DEFAULT_SETTINGS }
+    const data = JSON.parse(raw) as Partial<ReminderSettings>
+    return {
+      quietOn: data.quietOn === true,
+      quietFrom: isReminderTime(data.quietFrom) ? data.quietFrom : DEFAULT_SETTINGS.quietFrom,
+      quietTo: isReminderTime(data.quietTo) ? data.quietTo : DEFAULT_SETTINGS.quietTo,
+    }
+  } catch {
+    return { ...DEFAULT_SETTINGS }
+  }
+}
+
+export function saveReminderSettings(next: ReminderSettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+  } catch {
+    // Storage may be unavailable; the setting still works for this session.
+  }
+}
+
+/** True when the clock is inside quiet hours. Handles ranges across midnight. */
+export function isQuietAt(now: Date, settings: ReminderSettings): boolean {
+  if (!settings.quietOn) return false
+  const clock = localTimeValue(now)
+  if (settings.quietFrom === settings.quietTo) return false
+  if (settings.quietFrom < settings.quietTo) {
+    return clock >= settings.quietFrom && clock < settings.quietTo
+  }
+  return clock >= settings.quietFrom || clock < settings.quietTo
+}
 
 export function notificationPermission(): PermissionState {
   if (typeof Notification === 'undefined') return 'unsupported'
@@ -46,6 +97,21 @@ export function loadReminderLog(): ReminderLog {
   }
 }
 
+/** True when the log says this habit was already nudged, or is snoozed. */
+function isLogged(entry: string | undefined, today: DateKey, now: Date): boolean {
+  if (!entry) return false
+  if (entry === today) return true
+  if (entry.includes('T')) return Date.parse(entry) > now.getTime()
+  return false
+}
+
+/** Hold nudges for one habit for 30 minutes. */
+export function snoozeHabit(log: ReminderLog, habitId: string, now: Date): ReminderLog {
+  const next = { ...log, [habitId]: new Date(now.getTime() + SNOOZE_MS).toISOString() }
+  saveReminderLog(next)
+  return next
+}
+
 export function saveReminderLog(log: ReminderLog): void {
   try {
     window.localStorage.setItem(LOG_KEY, JSON.stringify(log))
@@ -70,6 +136,7 @@ export function formatReminderTime(value: string): string {
 
 /** Habits that should get a gentle nudge right now and are not yet logged. */
 export function dueReminders(state: TendState, now: Date, log: ReminderLog): Habit[] {
+  if (isQuietAt(now, loadReminderSettings())) return []
   const today = toKey(now)
   const clock = localTimeValue(now)
   const due: Habit[] = []
@@ -78,7 +145,7 @@ export function dueReminders(state: TendState, now: Date, log: ReminderLog): Hab
     if (!isDue(habit, today)) continue
     if (getCheckin(state, today, habit.id)) continue
     if (habit.reminderTime > clock) continue
-    if (log[habit.id] === today) continue
+    if (isLogged(log[habit.id], today, now)) continue
     due.push(habit)
   }
   return due
