@@ -19,7 +19,7 @@ import {
   type Habit,
   type TendState,
 } from '../lib/model'
-import { dayPhase, formatFull, formatMonthDay, season, type DateKey, type DayPhase, type Season } from '../lib/dates'
+import { dayPhase, formatFull, formatMonthDay, season, type DateKey, type DayPhase } from '../lib/dates'
 import { isSoundOn, setSoundOn } from '../lib/sound'
 
 type GardenPageProps = {
