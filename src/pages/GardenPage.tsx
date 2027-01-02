@@ -18,7 +18,7 @@ import {
   type Habit,
   type TendState,
 } from '../lib/model'
-import { formatFull, formatMonthDay, type DateKey } from '../lib/dates'
+import { dayPhase, formatFull, formatMonthDay, type DateKey, type DayPhase } from '../lib/dates'
 
 type GardenPageProps = {
   state: TendState
@@ -102,8 +102,8 @@ function SceneBackdrop() {
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
     >
-      <circle cx="600" cy="150" r="150" fill="#fff4df" opacity="0.55" />
-      <g fill="#ffffff" opacity="0.72">
+      <circle className="scene-sun" cx="600" cy="150" r="150" fill="#fff4df" opacity="0.55" />
+      <g className="scene-clouds" fill="#ffffff" opacity="0.72">
         <ellipse cx="330" cy="118" rx="52" ry="15" />
         <ellipse cx="372" cy="110" rx="36" ry="13" />
         <ellipse cx="860" cy="140" rx="46" ry="13" />
@@ -163,6 +163,78 @@ function SceneBackdrop() {
       <Tuft x={1108} y={610} />
       <Tuft x={136} y={730} s={0.9} />
       <Tuft x={1072} y={742} s={0.9} />
+    </svg>
+  )
+}
+
+const STAR_SPOTS: [number, number, number][] = [
+  [84, 70, 2.2],
+  [168, 132, 1.6],
+  [246, 58, 2],
+  [322, 178, 1.5],
+  [402, 96, 2.2],
+  [486, 42, 1.6],
+  [522, 150, 1.9],
+  [706, 76, 1.8],
+  [762, 190, 1.5],
+  [842, 52, 2.2],
+  [902, 228, 1.7],
+  [1112, 78, 2],
+  [1146, 180, 1.6],
+  [382, 248, 1.4],
+  [66, 220, 1.5],
+]
+
+const FIREFLIES: [number, number, number, number][] = [
+  [180, 520, 1, 0],
+  [356, 610, 0.8, -2.5],
+  [520, 500, 0.9, -4.8],
+  [700, 620, 1, -1.4],
+  [880, 520, 0.85, -6],
+  [1040, 600, 0.9, -3.4],
+  [260, 700, 0.75, -5.2],
+  [960, 720, 0.8, -0.8],
+]
+
+/** Moon, stars and fireflies that show only at night. */
+function GardenSky() {
+  return (
+    <svg
+      className="garden-sky"
+      viewBox="0 0 1200 900"
+      preserveAspectRatio="xMidYMax slice"
+      aria-hidden="true"
+    >
+      <g className="scene-moon">
+        <circle cx="972" cy="140" r="92" fill="#f7f0dc" opacity="0.09" />
+        <circle cx="972" cy="140" r="44" fill="#f7f0dc" />
+        <circle cx="958" cy="128" r="8" fill="#d9d0b4" opacity="0.5" />
+        <circle cx="986" cy="156" r="5.5" fill="#d9d0b4" opacity="0.45" />
+        <circle cx="990" cy="122" r="3.6" fill="#d9d0b4" opacity="0.4" />
+      </g>
+      <g fill="#fff6dd">
+        {STAR_SPOTS.map(([x, y, r], index) => (
+          <circle
+            key={index}
+            className="scene-star"
+            cx={x}
+            cy={y}
+            r={r}
+            style={{ animationDelay: `${((index % 5) - 2) * 0.8}s` }}
+          />
+        ))}
+      </g>
+      {FIREFLIES.map(([x, y, scale, delay], index) => (
+        <g key={index} transform={`translate(${x} ${y}) scale(${scale})`}>
+          <g
+            className="firefly"
+            style={{ animationDelay: `${delay}s`, animationDuration: `${7 + (index % 4) * 1.3}s` }}
+          >
+            <circle r="11" fill="#ffe28a" opacity="0.16" />
+            <circle r="3.2" fill="#fff0b8" />
+          </g>
+        </g>
+      ))}
     </svg>
   )
 }
@@ -407,6 +479,7 @@ function GardenSpotlight({
 export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHabit }: GardenPageProps) {
   const [view, setView] = useState<GardenView>(loadView)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [phase, setPhase] = useState<DayPhase>(() => dayPhase())
 
   useEffect(() => {
     try {
@@ -415,6 +488,21 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
       // The view still switches for this session when storage is unavailable.
     }
   }, [view])
+
+  // Move the garden light with the clock while Tend stays open.
+  useEffect(() => {
+    const syncLight = () => setPhase(dayPhase())
+    syncLight()
+    const timer = window.setInterval(syncLight, 60_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncLight()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   const activeHabits = state.habits.filter((habit) => !isArchived(habit))
   const archivedHabits = state.habits.filter((habit) => isArchived(habit))
@@ -494,8 +582,9 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
 
           {view === 'garden' ? (
             <>
-              <div className="garden-scene">
+              <div className="garden-scene" data-time={phase}>
                 <SceneBackdrop />
+                <GardenSky />
                 <div className="garden-scene-head">
                   <span>
                     {activeHabits.length} {activeHabits.length === 1 ? 'plant' : 'plants'} in your garden
