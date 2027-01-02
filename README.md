@@ -7,6 +7,9 @@ original journal-style interface and its own features.
 **Live site:** https://opolis8.github.io/tend/ — the site deploys to GitHub Pages
 on each push to `main`.
 
+**Android app:** the same app is wrapped with Capacitor for Google Play. See
+[Android app (Google Play)](#android-app-google-play) below.
+
 ## What makes it different
 
 - **Tiny-step check-ins** — every habit has a hard-day version. A tiny step earns
@@ -49,6 +52,7 @@ it open offline after the first visit.
 - `lucide-react` icons
 - Hono Worker that serves the static build, a health route and the encrypted sync API
 - D1 stores only encrypted sync blobs. No accounts, no tracking, no external API
+- Capacitor 8 for the Android app (the web build is stored inside the app)
 
 ## Run it
 
@@ -77,11 +81,53 @@ bun run preview
 | `src/lib/sync.ts` | Encrypted sync: keys, push and pull, and the merge of two gardens |
 | `src/components/ui.tsx` | Plant illustration, progress ring, accessible modal and toast |
 | `src/worker/index.ts` | Worker entry: health route, encrypted sync API (D1), JSON 404 for unknown API paths, assets fallback |
-| `public/` | PWA manifest, icons and offline service worker |
+| `public/` | PWA manifest, icons, privacy policy page and offline service worker |
+| `capacitor.config.ts` | Android app settings: app id, name and colors |
+| `src/styles/native.css` | Safe-area padding for edge-to-edge phone screens |
+| `android/` | Native Android project (Java, Gradle) that holds the web build |
+| `assets/` | Icon and splash sources for the Android app |
+| `store/` | Play Store graphics, listing text and publish steps |
+| `scripts/make-assets.mjs` | Makes the Android icon, splash and store icon from the web icon |
+| `scripts/fetch-fonts.mjs` | Downloads the two web fonts into `src/assets/fonts` before a build |
 
 Data is stored under the `tend:v1` key in `localStorage`. The first visit loads a
 sample garden with three habits and about a month of history. "Your data" in the
 sidebar (or the shield button on mobile) can load the sample again or clear it.
+
+## Android app (Google Play)
+
+The Android app uses [Capacitor](https://capacitorjs.com/) 8. It stores the
+whole web app on the phone, so Tend works with no network. The Android build
+points sync at the sync Worker through `.env.capacitor`.
+
+You need Node 22 or later and Java 21. Android Studio is not required; the
+command line tools from the Android SDK are enough (`ANDROID_HOME` set).
+
+```sh
+bun install
+bun scripts/make-assets.mjs                # icons and splash from public/icon.svg
+bunx @capacitor/assets generate --android   # write Android icon and splash files
+bun run android:aab                         # build the signed release bundle
+```
+
+The bundle is `android/app/build/outputs/bundle/release/app-release.aab`.
+`bun run android:apk` builds a debug APK for a phone; `bun run android:sync`
+copies a new web build into the Android project.
+
+Some generated files stay out of git: the icons and splash images (the commands
+above make them) and `android/gradle/wrapper/gradle-wrapper.jar`. If `./gradlew`
+says the wrapper jar is missing, open `android/` in Android Studio once, or run
+`gradle wrapper --gradle-version 8.14.3` in `android/`.
+
+Signing uses `android/keystore.properties` and the keystore file it names.
+Both stay out of git. Make them once with `keytool` (see `store/PLAY_STEPS.md`)
+and keep a safe backup; every update needs the same key.
+
+**Publish:** follow `store/PLAY_STEPS.md`. In short: pay the one-time US$25
+Play Console fee, run a closed test with 12 testers for 14 days (required for
+new personal accounts), then roll out to production. Store text is in
+`store/listing.md` and the privacy policy is at
+https://opolis8.github.io/tend/privacy.html.
 
 ## Deploy with Freebuff Sites
 
