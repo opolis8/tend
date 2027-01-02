@@ -1,0 +1,20 @@
+/* Plant motion with the phone's reduce-motion setting on.
+   The sway, leaves and visitors stay still. Only the short check-in motion stays. */
+@media (prefers-reduced-motion: reduce) {
+  .plant-art .plant-sway,
+  .plant-art .plant-leaf,
+  .plant-art .plant-visitor,
+  .plant-art .visitor-wings {
+    animation: none !important;
+  }
+
+  .plant-art[data-pulse='full'],
+  .plant-art[data-pulse='tiny'],
+  .plant-art[data-pulse='bloom'] {
+    animation-duration: 0.6s !important;
+  }
+
+  .plant-art[data-hold='true'] {
+    transform: none;
+  }
+}
