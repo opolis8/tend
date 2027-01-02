@@ -13,6 +13,8 @@ import {
   createSeedState,
   daySummary,
   getCheckin,
+  habitCarePoints,
+  plantStage,
   ICON_MAP,
   isDue,
   loadState,
@@ -20,6 +22,7 @@ import {
   saveState,
   setCheckinIn,
   setNoteIn,
+  STAGE_LABELS,
   type Checkin,
   type Energy,
   type Habit,
@@ -47,6 +50,8 @@ import {
   saveSyncConfig,
   type SyncConfig,
 } from './lib/sync'
+import { todayKey, type DateKey } from './lib/dates'
+import { hapticTap, playChime } from './lib/sound'
 
 type Page = 'today' | 'garden' | 'insights'
 
@@ -325,9 +330,21 @@ export function App() {
   const handleCheckin = (habit: Habit, value: Checkin) => {
     const current = getCheckin(state, selectedDate, habit.id)
     const next = current === value ? null : value
+    const previousPoints = habitCarePoints(state, habit.id)
+    let delta = 0
+    if (next === 'full') delta = current === 'tiny' ? 0.5 : current === 'full' ? 0 : 1
+    else if (next === 'tiny') delta = current === 'full' ? -0.5 : current === 'tiny' ? 0 : 0.5
+    else delta = current === 'full' ? -1 : current === 'tiny' ? -0.5 : 0
+    const newPoints = Math.max(0, previousPoints + delta)
+    const previousStage = plantStage(previousPoints)
+    const newStage = plantStage(newPoints)
     setState((previous) => setCheckinIn(previous, selectedDate, habit.id, next))
 
-    if (next === 'tiny') showToast('Tiny step logged. That counts.')
+    if (newStage > previousStage) {
+      showToast(`${habit.name} bloomed into ${STAGE_LABELS[newStage]}.`)
+      playChime()
+      hapticTap()
+    } else if (next === 'tiny') showToast('Tiny step logged. That counts.')
     else if (next === 'full') showToast('Tended. A little more growth.')
     else showToast('Check-in removed.')
   }
@@ -463,7 +480,7 @@ export function App() {
       const previous = stateRef.current
       const { config: nextConfig, state: nextState } = attempt.result
       if (nextState) {
-        // Keep a safety file of the local garden before the shared one replaces it.
+        // Keep a safety file of the current garden before the shared one replaces it.
         downloadExport(previous)
         noteBackupDone(new Date())
         setState(nextState)
@@ -670,7 +687,7 @@ export function App() {
           type="button"
           className={`mobile-nav-item${page === 'garden' ? ' is-active' : ''}`}
           aria-current={page === 'garden' ? 'page' : undefined}
-          onClick={() => goToPage('garden')}
+          onClick={() => goToPage('today')}
         >
           <Sprout size={20} aria-hidden="true" />
           <span>Garden</span>
