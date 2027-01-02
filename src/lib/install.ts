@@ -1,5 +1,6 @@
 // Install and first-run helpers. Tend can be added to a phone's home screen so
 // it opens like an app. iPhone needs iOS 16.4 or later for reminders.
+import { Capacitor } from '@capacitor/core'
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -32,6 +33,8 @@ export function installPlatform(): InstallPlatform {
 
 export function isStandalone(): boolean {
   if (typeof window === 'undefined') return false
+  // The Android app is always "installed", so hide browser install steps.
+  if (Capacitor.isNativePlatform()) return true
   const iosStandalone = (navigator as unknown as { standalone?: boolean }).standalone === true
   return iosStandalone || window.matchMedia?.('(display-mode: standalone)').matches === true
 }

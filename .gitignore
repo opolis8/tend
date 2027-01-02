@@ -6,3 +6,17 @@ dist
 !.dev.vars.example
 .DS_Store
 *.log
+*.keystore
+*.jks
+keystore.properties
+release/
+src/assets/fonts/
+
+# Generated Android icons and splash images (bun scripts/make-assets.mjs + capacitor assets)
+android/app/src/main/res/mipmap-*/
+android/app/src/main/res/drawable*/
+assets/
+
+# Large store images (keep the text files in store/)
+store/*.png
+store/screenshots/

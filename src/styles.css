@@ -1,3 +1,4 @@
+@import './styles/fonts.css';
 @import './styles/core.css';
 @import './styles/views.css';
 @import './styles/reminders.css';
@@ -7,3 +8,4 @@
 @import './styles/history.css';
 @import './styles/sync.css';
 @import './styles/print.css';
+@import './styles/native.css';
