@@ -1,0 +1,79 @@
+/* Seasonal tint on the backdrop. */
+.garden-scene[data-season='spring'] .garden-backdrop { filter: saturate(1.06) hue-rotate(-4deg); }
+.garden-scene[data-season='summer'] .garden-backdrop { filter: saturate(1.12) brightness(1.04); }
+.garden-scene[data-season='autumn'] .garden-backdrop { filter: saturate(0.96) hue-rotate(10deg) sepia(0.06); }
+.garden-scene[data-season='winter'] .garden-backdrop { filter: saturate(0.88) brightness(1.06); }
+
+/* Seasonal particles layer. */
+.season-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.season-particle {
+  position: absolute;
+  top: -10%;
+  left: calc(var(--i) * 8.33%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.garden-scene[data-season='spring'] .season-particle {
+  background: #f4b8c4;
+  opacity: 0.7;
+  animation: season-fall 9s linear infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+
+.garden-scene[data-season='summer'] .season-particle {
+  background: #f6cf7c;
+  width: 4px;
+  height: 4px;
+  opacity: 0.6;
+  animation: season-sparkle 4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.3s);
+}
+
+.garden-scene[data-season='autumn'] .season-particle {
+  background: #d39a2f;
+  border-radius: 2px 8px 2px 8px;
+  opacity: 0.75;
+  animation: season-tumble 8s linear infinite;
+  animation-delay: calc(var(--i) * -0.6s);
+}
+
+.garden-scene[data-season='winter'] .season-particle {
+  background: #ffffff;
+  width: 5px;
+  height: 5px;
+  opacity: 0.85;
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.9);
+  animation: season-fall 10s linear infinite;
+  animation-delay: calc(var(--i) * -0.8s);
+}
+
+@keyframes season-fall {
+  0% { transform: translate3d(0, -10%, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.7; }
+  100% { transform: translate3d(24px, 115%, 0) rotate(120deg); opacity: 0; }
+}
+
+@keyframes season-tumble {
+  0% { transform: translate3d(0, -10%, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.75; }
+  100% { transform: translate3d(-30px, 115%, 0) rotate(360deg); opacity: 0; }
+}
+
+@keyframes season-sparkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.6); }
+  50% { opacity: 0.8; transform: scale(1.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season-particle { animation: none !important; }
+}
