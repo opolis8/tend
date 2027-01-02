@@ -84,6 +84,17 @@ export function greeting(date: Date = new Date()): string {
 
 export type DayPhase = 'morning' | 'day' | 'dusk' | 'night'
 
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+
+/** The season for the garden, in the user's local time. */
+export function season(date: Date = new Date()): Season {
+  const month = date.getMonth()
+  if (month >= 2 && month <= 4) return 'spring'
+  if (month >= 5 && month <= 7) return 'summer'
+  if (month >= 8 && month <= 10) return 'autumn'
+  return 'winter'
+}
+
 /** The part of the day for the garden light, in the user's local time. */
 export function dayPhase(date: Date = new Date()): DayPhase {
   const hour = date.getHours()
