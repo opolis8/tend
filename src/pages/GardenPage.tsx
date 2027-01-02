@@ -210,11 +210,13 @@ function GardenCard({
   state,
   habit,
   today,
+  index,
   onEdit,
 }: {
   state: TendState
   habit: Habit
   today: DateKey
+  index: number
   onEdit: (habit: Habit) => void
 }) {
   const points = habitCarePoints(state, habit.id)
@@ -248,7 +250,7 @@ function GardenCard({
 
       <div className="plant-stage">
         <span className="stage-pill">{STAGE_LABELS[stage]}</span>
-        <Plant stage={stage} kind={kind} color={habit.color} />
+        <Plant stage={stage} kind={kind} color={habit.color} swayDelay={(index % 6) * 0.4} />
       </div>
 
       <div className="growth-next">
@@ -309,11 +311,13 @@ function GardenCard({
 function PlantPlot({
   state,
   habit,
+  index,
   selected,
   onSelect,
 }: {
   state: TendState
   habit: Habit
+  index: number
   selected: boolean
   onSelect: (habitId: string) => void
 }) {
@@ -330,7 +334,7 @@ function PlantPlot({
       onClick={() => onSelect(habit.id)}
     >
       <span className="plot-art" aria-hidden="true">
-        <Plant stage={stage} kind={kind} color={habit.color} ground />
+        <Plant stage={stage} kind={kind} color={habit.color} ground swayDelay={(index % 7) * 0.4} />
       </span>
       <span className="plot-box" aria-hidden="true" />
       <span className="plot-tag">
@@ -500,11 +504,12 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
                 </div>
                 <div className="garden-field" role="group" aria-label="Plants in your garden">
                   <div className="garden-plots">
-                    {activeHabits.map((habit) => (
+                    {activeHabits.map((habit, index) => (
                       <PlantPlot
                         key={habit.id}
                         state={state}
                         habit={habit}
+                        index={index}
                         selected={selected?.id === habit.id}
                         onSelect={setSelectedId}
                       />
@@ -528,8 +533,8 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
             </>
           ) : (
             <div className="garden-grid">
-              {activeHabits.map((habit) => (
-                <GardenCard key={habit.id} state={state} habit={habit} today={today} onEdit={onEditHabit} />
+              {activeHabits.map((habit, index) => (
+                <GardenCard key={habit.id} state={state} habit={habit} today={today} index={index} onEdit={onEditHabit} />
               ))}
             </div>
           )}
