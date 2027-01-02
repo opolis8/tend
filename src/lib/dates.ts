@@ -81,3 +81,14 @@ export function greeting(date: Date = new Date()): string {
   if (hour < 18) return 'Good afternoon'
   return 'Good evening'
 }
+
+export type DayPhase = 'morning' | 'day' | 'dusk' | 'night'
+
+/** The part of the day for the garden light, in the user's local time. */
+export function dayPhase(date: Date = new Date()): DayPhase {
+  const hour = date.getHours()
+  if (hour >= 5 && hour < 9) return 'morning'
+  if (hour >= 9 && hour < 17) return 'day'
+  if (hour >= 17 && hour < 21) return 'dusk'
+  return 'night'
+}
