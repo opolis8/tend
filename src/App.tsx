@@ -29,6 +29,7 @@ import {
   type TendState,
 } from './lib/model'
 import { todayKey, type DateKey } from './lib/dates'
+import { hapticTap, playChime } from './lib/sound'
 import { backupReminderDue, copyExport, daysSinceBackup, noteBackupDone, snoozeBackupReminder } from './lib/backup'
 import { downloadExport } from './lib/io'
 import {
@@ -50,8 +51,6 @@ import {
   saveSyncConfig,
   type SyncConfig,
 } from './lib/sync'
-import { todayKey, type DateKey } from './lib/dates'
-import { hapticTap, playChime } from './lib/sound'
 
 type Page = 'today' | 'garden' | 'insights'
 
@@ -480,7 +479,7 @@ export function App() {
       const previous = stateRef.current
       const { config: nextConfig, state: nextState } = attempt.result
       if (nextState) {
-        // Keep a safety file of the current garden before the shared one replaces it.
+        // Keep a safety file of the local garden before the shared one replaces it.
         downloadExport(previous)
         noteBackupDone(new Date())
         setState(nextState)
@@ -687,7 +686,7 @@ export function App() {
           type="button"
           className={`mobile-nav-item${page === 'garden' ? ' is-active' : ''}`}
           aria-current={page === 'garden' ? 'page' : undefined}
-          onClick={() => goToPage('today')}
+          onClick={() => goToPage('garden')}
         >
           <Sprout size={20} aria-hidden="true" />
           <span>Garden</span>
