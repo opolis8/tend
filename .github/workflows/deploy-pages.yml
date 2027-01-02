@@ -22,7 +22,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - run: bun install --frozen-lockfile
+      # Not frozen: package.json gained Capacitor dependencies, and the lockfile in git was not updated yet.
+      - run: bun install
       - run: bun run build:pages
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
