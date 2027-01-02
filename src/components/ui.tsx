@@ -1,6 +1,6 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Leaf as LeafIcon, X } from 'lucide-react'
-import { PLANT_KIND_LABELS, type PlantKind } from '../lib/model'
+import { PLANT_KIND_LABELS, type Energy, type PlantKind } from '../lib/model'
 
 /** Inline style that exposes a habit colour as the `--habit` custom property. */
 export function habitStyle(color: string): CSSProperties {
@@ -30,17 +30,25 @@ type LeafProps = {
 function Leaf({ cx, cy, rx, ry = rx * 0.42, rotate, color, opacity = 0.92 }: LeafProps) {
   const vein = rx * 0.76
   const rib = ry * 0.52
+  // Each leaf gets its own small tilt and delay, so a plant does not move as one block.
+  const tilt = 1.4 + ((Math.abs(Math.round(cx * 7 + cy * 13)) % 10) / 10) * 1.2
+  const delay = (Math.abs(Math.round(cx * 3 + cy * 5)) % 28) / 10
   return (
-    <g transform={`rotate(${rotate} ${cx} ${cy})`}>
-      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={color} opacity={opacity} />
-      <path
-        d={`M${cx - vein} ${cy} H${cx + vein} M${cx - vein * 0.36} ${cy} l${-rib} ${-rib} M${cx - vein * 0.36} ${cy} l${-rib} ${rib} M${cx + vein * 0.22} ${cy} l${rib * 0.8} ${-rib * 0.8} M${cx + vein * 0.22} ${cy} l${rib * 0.8} ${rib * 0.8}`}
-        fill="none"
-        stroke="#FFFDF8"
-        strokeOpacity="0.55"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-      />
+    <g
+      className="plant-leaf"
+      style={{ '--leaf-angle': `${tilt.toFixed(2)}deg`, '--leaf-delay': `${delay.toFixed(1)}s` } as CSSProperties}
+    >
+      <g transform={`rotate(${rotate} ${cx} ${cy})`}>
+        <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill={color} opacity={opacity} />
+        <path
+          d={`M${cx - vein} ${cy} H${cx + vein} M${cx - vein * 0.36} ${cy} l${-rib} ${-rib} M${cx - vein * 0.36} ${cy} l${-rib} ${rib} M${cx + vein * 0.22} ${cy} l${rib * 0.8} ${-rib * 0.8} M${cx + vein * 0.22} ${cy} l${rib * 0.8} ${rib * 0.8}`}
+          fill="none"
+          stroke="#FFFDF8"
+          strokeOpacity="0.55"
+          strokeWidth="1.1"
+          strokeLinecap="round"
+        />
+      </g>
     </g>
   )
 }
@@ -60,7 +68,7 @@ function Blossom({ x, y, petals, ring, size, color, opacity = 0.88 }: BlossomPro
   const step = (Math.PI * 2) / petals
   const start = -Math.PI / 2 + step / 2
   return (
-    <>
+    <g className="plant-bloom">
       {Array.from({ length: petals }, (_, index) => {
         const angle = start + step * index
         return (
@@ -74,24 +82,26 @@ function Blossom({ x, y, petals, ring, size, color, opacity = 0.88 }: BlossomPro
           />
         )
       })}
-    </>
+    </g>
   )
 }
 
 function Bud({ x, y, color, scale = 1 }: { x: number; y: number; color: string; scale?: number }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <path d="M0 -11 C 7 -6, 7.5 2, 0 7 C -7.5 2, -7 -6, 0 -11 Z" fill={color} />
-      <path
-        d="M0 -11 C 3 -7, 3.4 0, 0 7 M0 -11 C -3 -7, -3.4 0, 0 7"
-        fill="none"
-        stroke="#FFFDF8"
-        strokeOpacity="0.45"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-      />
-      <path d="M-6 3 C -9 0, -8 -4, -6 -5 C -4 -3, -4 1, -3 4 Z" fill="#4F7A5C" opacity="0.9" />
-      <path d="M6 3 C 9 0, 8 -4, 6 -5 C 4 -3, 4 1, 3 4 Z" fill="#4F7A5C" opacity="0.9" />
+    <g className="plant-bloom">
+      <g transform={`translate(${x} ${y}) scale(${scale})`}>
+        <path d="M0 -11 C 7 -6, 7.5 2, 0 7 C -7.5 2, -7 -6, 0 -11 Z" fill={color} />
+        <path
+          d="M0 -11 C 3 -7, 3.4 0, 0 7 M0 -11 C -3 -7, -3.4 0, 0 7"
+          fill="none"
+          stroke="#FFFDF8"
+          strokeOpacity="0.45"
+          strokeWidth="1.1"
+          strokeLinecap="round"
+        />
+        <path d="M-6 3 C -9 0, -8 -4, -6 -5 C -4 -3, -4 1, -3 4 Z" fill="#4F7A5C" opacity="0.9" />
+        <path d="M6 3 C 9 0, 8 -4, 6 -5 C 4 -3, 4 1, 3 4 Z" fill="#4F7A5C" opacity="0.9" />
+      </g>
     </g>
   )
 }
@@ -99,8 +109,10 @@ function Bud({ x, y, color, scale = 1 }: { x: number; y: number; color: string; 
 function Floret({ x, y, scale = 1, color = CREAM }: { x: number; y: number; scale?: number; color?: string }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      <Blossom x={0} y={0} petals={5} ring={4.4} size={3.7} color={color} />
-      <circle cx="0" cy="0" r="2.7" fill={GOLD} />
+      <g className="plant-bloom">
+        <Blossom x={0} y={0} petals={5} ring={4.4} size={3.7} color={color} />
+        <circle cx="0" cy="0" r="2.7" fill={GOLD} />
+      </g>
     </g>
   )
 }
@@ -558,35 +570,37 @@ function SunflowerHead({ x, y, scale, color, full }: { x: number; y: number; sca
   ]
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
-      {Array.from({ length: outer }, (_, index) => (
-        <ellipse
-          key={`petal-${index}`}
-          cx="0"
-          cy="-15"
-          rx={4.3}
-          ry={8.8}
-          fill={color}
-          transform={`rotate(${(360 / outer) * index})`}
-        />
-      ))}
-      {inner > 0 &&
-        Array.from({ length: inner }, (_, index) => (
+      <g className="plant-bloom">
+        {Array.from({ length: outer }, (_, index) => (
           <ellipse
-            key={`inner-${index}`}
+            key={`petal-${index}`}
             cx="0"
-            cy="-9.5"
-            rx={3.4}
-            ry={5.8}
+            cy="-15"
+            rx={4.3}
+            ry={8.8}
             fill={color}
-            opacity="0.92"
-            transform={`rotate(${(360 / inner) * index + 12})`}
+            transform={`rotate(${(360 / outer) * index})`}
           />
         ))}
-      <circle cx="0" cy="0" r="7.2" fill="#6B4A2E" />
-      <circle cx="0" cy="0" r="7.2" fill="none" stroke={GOLD} strokeOpacity="0.55" strokeWidth="1.2" />
-      {seeds.map(([dx, dy], index) => (
-        <circle key={`seed-${index}`} cx={dx} cy={dy} r="0.95" fill={GOLD} opacity="0.8" />
-      ))}
+        {inner > 0 &&
+          Array.from({ length: inner }, (_, index) => (
+            <ellipse
+              key={`inner-${index}`}
+              cx="0"
+              cy="-9.5"
+              rx={3.4}
+              ry={5.8}
+              fill={color}
+              opacity="0.92"
+              transform={`rotate(${(360 / inner) * index + 12})`}
+            />
+          ))}
+        <circle cx="0" cy="0" r="7.2" fill="#6B4A2E" />
+        <circle cx="0" cy="0" r="7.2" fill="none" stroke={GOLD} strokeOpacity="0.55" strokeWidth="1.2" />
+        {seeds.map(([dx, dy], index) => (
+          <circle key={`seed-${index}`} cx={dx} cy={dy} r="0.95" fill={GOLD} opacity="0.8" />
+        ))}
+      </g>
     </g>
   )
 }
@@ -1044,7 +1058,40 @@ function BerryGrow({ level, color }: GrowProps) {
   )
 }
 
-export type PlantPulse = 'none' | 'full' | 'tiny'
+/** A rare butterfly or bee that visits a grown plant now and then. */
+function PlantVisitor({ level }: { level: number }) {
+  const [visit] = useState(() => ({
+    show: Math.random() < (level >= 5 ? 0.7 : 0.45),
+    delay: 2 + Math.random() * 16,
+    kind: Math.random() < 0.55 ? 'butterfly' : 'bee',
+  }))
+  if (!visit.show) return null
+  const isBee = visit.kind === 'bee'
+  return (
+    <g className="plant-visitor" aria-hidden="true" style={{ animationDelay: `${visit.delay.toFixed(1)}s` }}>
+      <g className="visitor-wings">
+        {isBee ? (
+          <>
+            <ellipse cx="-2.6" cy="-2.4" rx="2.8" ry="1.6" fill="#FFFDF8" opacity="0.7" transform="rotate(-28 -2.6 -2.4)" />
+            <ellipse cx="2.6" cy="-2.4" rx="2.8" ry="1.6" fill="#FFFDF8" opacity="0.7" transform="rotate(28 2.6 -2.4)" />
+            <ellipse cx="0" cy="0" rx="3.4" ry="2.3" fill={GOLD} />
+            <path d="M-0.9 -2.2 V2.2 M0.9 -2.2 V2.2" stroke="#6B4A2E" strokeWidth="0.8" />
+          </>
+        ) : (
+          <>
+            <ellipse cx="-3" cy="-1.6" rx="3.2" ry="2.1" fill={GOLD} opacity="0.9" transform="rotate(-24 -3 -1.6)" />
+            <ellipse cx="3" cy="-1.6" rx="3.2" ry="2.1" fill={GOLD} opacity="0.9" transform="rotate(24 3 -1.6)" />
+            <ellipse cx="-2.4" cy="1.4" rx="2.2" ry="1.5" fill={CREAM} opacity="0.9" transform="rotate(20 -2.4 1.4)" />
+            <ellipse cx="2.4" cy="1.4" rx="2.2" ry="1.5" fill={CREAM} opacity="0.9" transform="rotate(-20 2.4 1.4)" />
+            <line x1="0" y1="-2.4" x2="0" y2="2" stroke="#6B4A2E" strokeWidth="0.9" strokeLinecap="round" />
+          </>
+        )}
+      </g>
+    </g>
+  )
+}
+
+export type PlantPulse = 'none' | 'full' | 'tiny' | 'bloom'
 
 type PlantProps = {
   stage: number
@@ -1052,8 +1099,18 @@ type PlantProps = {
   kind?: PlantKind
   /** Show sparkles when the latest check-in was a tiny step. */
   tiny?: boolean
-  /** Play a short growth motion when a check-in is logged. */
+  /** Play a short growth motion when a check-in is logged, or a bloom when a stage is reached. */
   pulse?: PlantPulse
+  /** Today's energy level. Low sways slower; bright is bouncier. */
+  energy?: Energy
+  /** Sway start offset in seconds, so plants do not move together. */
+  swayDelay?: number
+  /** Turn off the always-on motion for this plant. */
+  animate?: boolean
+  /** Show a rare butterfly or bee on grown plants. */
+  visitors?: boolean
+  /** Lean up while the full button is held down. */
+  hold?: boolean
   /** Draw the plant rooted in soil without a pot, for the garden field. */
   ground?: boolean
   className?: string
@@ -1063,7 +1120,20 @@ type PlantProps = {
  * A hand-built plant that grows through six stages in eight kinds:
  * a flower, a herb, a vine, a tree, a sunflower, a cactus, a fern or a berry bush.
  */
-export function Plant({ stage, color, kind = 'flower', tiny = false, pulse = 'none', ground = false, className = '' }: PlantProps) {
+export function Plant({
+  stage,
+  color,
+  kind = 'flower',
+  tiny = false,
+  pulse = 'none',
+  ground = false,
+  className = '',
+  energy,
+  swayDelay = 0,
+  animate = true,
+  visitors = true,
+  hold = false,
+}: PlantProps) {
   const level = Math.max(0, Math.min(5, Math.round(stage)))
   const grow =
     level === 0 ? (
@@ -1086,18 +1156,64 @@ export function Plant({ stage, color, kind = 'flower', tiny = false, pulse = 'no
       <FlowerGrow level={level} color={color} />
     )
 
+  const svgRef = useRef<SVGSVGElement>(null)
+  const wobbleTimer = useRef<number | null>(null)
+  const wobbleFrame = useRef<number | null>(null)
+  const [onScreen, setOnScreen] = useState(true)
+  const [wobble, setWobble] = useState(false)
+
+  // Pause the always-on motion while the plant is off screen, to keep phones fast.
+  useEffect(() => {
+    if (!animate || typeof IntersectionObserver === 'undefined') return
+    const node = svgRef.current
+    if (!node) return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) setOnScreen(entry.isIntersecting)
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [animate])
+
+  useEffect(
+    () => () => {
+      if (wobbleTimer.current !== null) window.clearTimeout(wobbleTimer.current)
+      if (wobbleFrame.current !== null) window.cancelAnimationFrame(wobbleFrame.current)
+    },
+    [],
+  )
+
+  // A small bounce when the plant is tapped. A quick second tap restarts it.
+  const wobbleNow = () => {
+    if (!animate) return
+    if (wobbleTimer.current !== null) window.clearTimeout(wobbleTimer.current)
+    if (wobbleFrame.current !== null) window.cancelAnimationFrame(wobbleFrame.current)
+    setWobble(false)
+    wobbleFrame.current = window.requestAnimationFrame(() => {
+      setWobble(true)
+      wobbleTimer.current = window.setTimeout(() => setWobble(false), 680)
+    })
+  }
+
   return (
     <svg
+      ref={svgRef}
       viewBox={ground ? '0 40 140 100' : '0 0 140 150'}
       className={`plant-art ${className}`}
-      style={habitStyle(color)}
+      style={{ ...habitStyle(color), '--sway-delay': `${swayDelay}s` } as CSSProperties}
       role="img"
       aria-label={`Plant growth: stage ${level} of 5, ${PLANT_KIND_LABELS[kind]}`}
       data-kind={kind}
       data-pulse={pulse}
+      data-energy={energy}
+      data-onscreen={onScreen ? 'true' : 'false'}
+      data-static={animate ? undefined : 'true'}
+      data-hold={hold ? 'true' : undefined}
+      data-wobble={wobble ? 'true' : undefined}
+      onClick={wobbleNow}
     >
-      {grow}
+      <g className="plant-sway">{grow}</g>
       {ground ? <GroundSoil /> : <Pot />}
+      {animate && visitors && level >= 4 && <PlantVisitor level={level} />}
       {tiny && (
         <g className="plant-sparkles">
           <Sparkle x={119} y={30} size={6.2} />
