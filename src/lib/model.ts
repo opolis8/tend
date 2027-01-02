@@ -432,9 +432,10 @@ export function noteForDate(state: TendState, date: DateKey): string {
 
 /** Save or clear the one-line note for a day. */
 export function setNoteIn(state: TendState, date: DateKey, text: string): TendState {
-  const line = text.trim().slice(0, 140)
+  // Keep the text as typed, so a space at the end is not lost while typing.
+  const line = text.slice(0, 140)
   const notesByDate = { ...(state.notesByDate ?? {}) }
-  if (line) notesByDate[date] = line
+  if (line.trim()) notesByDate[date] = line
   else delete notesByDate[date]
   return { ...state, notesByDate }
 }
