@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ChevronLeft, Leaf, Pencil, Plus, Sparkles, Sprout } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Plant, ProgressRing, habitStyle } from '../components/ui'
+import { Plant, PlantPulse, ProgressRing, habitStyle } from '../components/ui'
 import {
   daySummary,
   ENERGY_OPTIONS,
@@ -96,7 +96,7 @@ function HabitCard({
   const Icon = ICON_MAP[habit.icon]
   const style = habitStyle(habit.color) as CSSProperties
   const stage = plantStage(habitCarePoints(state, habit.id))
-  const [pulse, setPulse] = useState<'none' | 'full' | 'tiny' | 'bloom'>('none')
+  const [pulse, setPulse] = useState<PlantPulse>('none')
   const [holding, setHolding] = useState(false)
   const lastSeen = useRef<{ date: DateKey; value: Checkin | null; stage: number }>({ date, value, stage })
   // A small offset so each plant sways on its own rhythm.
