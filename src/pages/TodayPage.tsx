@@ -96,23 +96,28 @@ function HabitCard({
   const Icon = ICON_MAP[habit.icon]
   const style = habitStyle(habit.color) as CSSProperties
   const stage = plantStage(habitCarePoints(state, habit.id))
-  const [pulse, setPulse] = useState<'none' | 'full' | 'tiny'>('none')
-  const lastSeen = useRef<{ date: DateKey; value: Checkin | null }>({ date, value })
+  const [pulse, setPulse] = useState<'none' | 'full' | 'tiny' | 'bloom'>('none')
+  const [holding, setHolding] = useState(false)
+  const lastSeen = useRef<{ date: DateKey; value: Checkin | null; stage: number }>({ date, value, stage })
+  // A small offset so each plant sways on its own rhythm.
+  const swayDelay = ([...habit.id].reduce((sum, character) => sum + character.charCodeAt(0), 0) % 23) / 10
 
   // Play a short growth motion when this day gets a new check-in.
+  // Reaching a new plant stage gets a bigger bloom.
   useEffect(() => {
     const previous = lastSeen.current
-    lastSeen.current = { date, value }
+    lastSeen.current = { date, value, stage }
     if (previous.date !== date) {
       setPulse('none')
       return
     }
     if (value && value !== previous.value) {
-      setPulse(value)
-      const timer = window.setTimeout(() => setPulse('none'), 800)
+      const grew = stage > previous.stage
+      setPulse(grew ? 'bloom' : value)
+      const timer = window.setTimeout(() => setPulse('none'), grew ? 1150 : 800)
       return () => window.clearTimeout(timer)
     }
-  }, [date, value])
+  }, [date, value, stage])
 
   return (
     <article
@@ -155,6 +160,9 @@ function HabitCard({
             color={habit.color}
             tiny={value === 'tiny'}
             pulse={pulse}
+            energy={energy}
+            swayDelay={swayDelay}
+            hold={holding}
           />
         </span>
         <button
@@ -174,6 +182,11 @@ function HabitCard({
           aria-label={`Mark ${habit.name} as fully tended`}
           title="Full step"
           onClick={() => onCheckin(habit, 'full')}
+          onPointerDown={() => setHolding(true)}
+          onPointerUp={() => setHolding(false)}
+          onPointerLeave={() => setHolding(false)}
+          onPointerCancel={() => setHolding(false)}
+          onBlur={() => setHolding(false)}
         >
           <Check size={22} strokeWidth={2.6} aria-hidden="true" />
         </button>
