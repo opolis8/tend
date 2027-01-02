@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Bell, Copy, Download, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Bell, Copy, Download, Link2, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Upload } from 'lucide-react'
+import { formatSyncCode } from '../lib/sync'
 import { Modal } from '../components/ui'
 import { copyExport, lastBackupLabel, noteBackupDone } from '../lib/backup'
 import { downloadExport, MAX_IMPORT_BYTES, parseImport } from '../lib/io'
@@ -14,17 +15,71 @@ type DataModalProps = {
   onClearAll: () => void
   onBackupSaved: () => void
   onClose: () => void
+  sync: { enabled: boolean; busy: boolean; message: string; code: string | null }
+  onStartSync: () => Promise<{ code: string; passphrase: string }>
+  onJoinSync: (code: string, passphrase: string) => Promise<string | null>
+  onSyncNow: () => void
+  onStopSync: () => void
 }
 
 type ConfirmAction = 'sample' | 'clear' | null
 
-export function DataModal({ state, onImport, onResetSample, onClearAll, onBackupSaved, onClose }: DataModalProps) {
+export function DataModal({
+  state,
+  onImport,
+  onResetSample,
+  onClearAll,
+  onBackupSaved,
+  onClose,
+  sync,
+  onStartSync,
+  onJoinSync,
+  onSyncNow,
+  onStopSync,
+}: DataModalProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [confirm, setConfirm] = useState<ConfirmAction>(null)
   const [error, setError] = useState('')
   const [backupNote, setBackupNote] = useState(() => lastBackupLabel(new Date()))
   const [settings, setSettings] = useState<ReminderSettings>(() => loadReminderSettings())
   const [offerInstall, setOfferInstall] = useState(() => canInstall())
+  const [newCreds, setNewCreds] = useState<{ code: string; passphrase: string } | null>(null)
+  const [joinOpen, setJoinOpen] = useState(false)
+  const [joinCode, setJoinCode] = useState('')
+  const [joinPass, setJoinPass] = useState('')
+  const [syncError, setSyncError] = useState('')
+  const [copied, setCopied] = useState<'' | 'code' | 'creds'>('')
+
+  const copyCreds = async (text: string, which: 'code' | 'creds') => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(which)
+      window.setTimeout(() => setCopied(''), 1800)
+    } catch {
+      setSyncError('Could not copy. Write it down by hand.')
+    }
+  }
+
+  const handleStartClick = async () => {
+    setSyncError('')
+    try {
+      setNewCreds(await onStartSync())
+    } catch {
+      setSyncError('Could not start sync. Try again in a moment.')
+    }
+  }
+
+  const handleJoinClick = async () => {
+    setSyncError('')
+    const message = await onJoinSync(joinCode, joinPass)
+    if (message) {
+      setSyncError(message)
+      return
+    }
+    setJoinOpen(false)
+    setJoinCode('')
+    setJoinPass('')
+  }
 
   const updateSettings = (patch: Partial<ReminderSettings>) => {
     setSettings((previous) => {
@@ -199,6 +254,191 @@ export function DataModal({ state, onImport, onResetSample, onClearAll, onBackup
             <small>Add Tend to your home screen for a full-screen app with reminders.</small>
           </span>
         </button>
+      )}
+
+      <div className="data-divider" />
+      <p className="section-kicker">Sync between devices</p>
+      {sync.enabled && sync.code ? (
+        <div className="sync-box">
+          {newCreds && (
+            <div className="sync-creds">
+              <p className="sync-label">Save these now. Tend cannot show the passphrase again.</p>
+              <dl>
+                <div>
+                  <dt>Sync code</dt>
+                  <dd className="sync-code">{formatSyncCode(newCreds.code)}</dd>
+                </div>
+                <div>
+                  <dt>Passphrase</dt>
+                  <dd className="sync-code">{newCreds.passphrase}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() =>
+                  void copyCreds(
+                    `Tend sync code: ${formatSyncCode(newCreds.code)}\nPassphrase: ${newCreds.passphrase}`,
+                    'creds',
+                  )
+                }
+              >
+                <Copy size={14} aria-hidden="true" />
+                {copied === 'creds' ? 'Copied' : 'Copy both'}
+              </button>
+            </div>
+          )}
+          <div className="sync-code-row">
+            <div>
+              <span className="sync-label">Sync code</span>
+              <strong className="sync-code">{formatSyncCode(sync.code)}</strong>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => {
+                if (sync.code) void copyCreds(formatSyncCode(sync.code), 'code')
+              }}
+            >
+              <Copy size={14} aria-hidden="true" />
+              {copied === 'code' ? 'Copied' : 'Copy code'}
+            </button>
+          </div>
+          <p className="sync-status" role="status">
+            {sync.message || 'Sync is on.'}
+          </p>
+          <div className="sync-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={onSyncNow} disabled={sync.busy}>
+              <RefreshCw size={14} aria-hidden="true" />
+              {sync.busy ? 'Syncing…' : 'Sync now'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-small" onClick={onStopSync}>
+              <Unlink size={14} aria-hidden="true" />
+              Turn sync off
+            </button>
+          </div>
+          <p className="field-hint">
+            On another device: open Tend, go to Your data, choose Join a garden, then enter this sync code and your
+            passphrase. Tend cannot show the passphrase again.
+          </p>
+        </div>
+      ) : (
+        <div className="sync-box">
+          <p className="data-install-note">
+            Share one garden between your phone and computer. Tend scrambles the garden on this device before it
+            leaves. The sync service only stores scrambled data and cannot read it.
+          </p>
+          {newCreds ? (
+            <div className="sync-creds">
+              <p className="sync-label">Save these now. Tend cannot show the passphrase again.</p>
+              <dl>
+                <div>
+                  <dt>Sync code</dt>
+                  <dd className="sync-code">{formatSyncCode(newCreds.code)}</dd>
+                </div>
+                <div>
+                  <dt>Passphrase</dt>
+                  <dd className="sync-code">{newCreds.passphrase}</dd>
+                </div>
+              </dl>
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() =>
+                  void copyCreds(
+                    `Tend sync code: ${formatSyncCode(newCreds.code)}\nPassphrase: ${newCreds.passphrase}`,
+                    'creds',
+                  )
+                }
+              >
+                <Copy size={14} aria-hidden="true" />
+                {copied === 'creds' ? 'Copied' : 'Copy both'}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="data-row" onClick={() => void handleStartClick()} disabled={sync.busy}>
+              <span className="data-row-icon" aria-hidden="true">
+                <Link2 size={18} />
+              </span>
+              <span className="data-row-text">
+                <strong>Start sync on this device</strong>
+                <small>Make a sync code and passphrase, then use them on your other device.</small>
+              </span>
+            </button>
+          )}
+
+          {joinOpen ? (
+            <div className="sync-join">
+              <label>
+                <span>Sync code</span>
+                <input
+                  className="text-input"
+                  value={joinCode}
+                  onChange={(event) => setJoinCode(event.target.value)}
+                  placeholder="ABCD-EFGH-JKLM-NPQR"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+              </label>
+              <label>
+                <span>Passphrase</span>
+                <input
+                  className="text-input"
+                  value={joinPass}
+                  onChange={(event) => setJoinPass(event.target.value)}
+                  placeholder="maple-river-cedar-42"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              <p className="field-hint">
+                Joining replaces the garden on this device with the shared one. Tend saves the old garden as a file
+                first.
+              </p>
+              {syncError && (
+                <p className="form-error" role="alert">
+                  {syncError}
+                </p>
+              )}
+              <div className="sync-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  onClick={() => void handleJoinClick()}
+                  disabled={sync.busy}
+                >
+                  {sync.busy ? 'Joining…' : 'Join this garden'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  onClick={() => {
+                    setJoinOpen(false)
+                    setSyncError('')
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="data-row" onClick={() => setJoinOpen(true)}>
+              <span className="data-row-icon" aria-hidden="true">
+                <Link2 size={18} />
+              </span>
+              <span className="data-row-text">
+                <strong>Join a garden</strong>
+                <small>Enter the sync code and passphrase from your other device.</small>
+              </span>
+            </button>
+          )}
+          {syncError && !joinOpen && (
+            <p className="form-error" role="alert">
+              {syncError}
+            </p>
+          )}
+        </div>
       )}
 
       <div className="data-divider" />
