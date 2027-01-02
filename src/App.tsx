@@ -37,6 +37,16 @@ import {
   snoozeHabit,
 } from './lib/reminders'
 import { hasWelcomed, markWelcomed } from './lib/install'
+import {
+  adoptRemote,
+  clearSyncConfig,
+  createSyncConfig,
+  joinSyncConfig,
+  loadSyncConfig,
+  runSyncOnce,
+  saveSyncConfig,
+  type SyncConfig,
+} from './lib/sync'
 
 type Page = 'today' | 'garden' | 'insights'
 
@@ -76,13 +86,16 @@ const NAV: { id: Page; label: string; icon: LucideIcon }[] = [
 ]
 
 export function App() {
-  const today = todayKey()
+  const [today, setToday] = useState<DateKey>(() => todayKey())
   const [state, setState] = useState<TendState>(() => loadState())
   const [page, setPage] = useState<Page>('today')
   const [selectedDate, setSelectedDate] = useState<DateKey>(() => todayKey())
   const [habitModal, setHabitModal] = useState<{ habit: Habit | null } | null>(null)
   const [dataOpen, setDataOpen] = useState(false)
   const [welcomeOpen, setWelcomeOpen] = useState(() => !hasWelcomed())
+  const [syncConfig, setSyncConfig] = useState<SyncConfig | null>(() => loadSyncConfig())
+  const [syncBusy, setSyncBusy] = useState(false)
+  const [syncNote, setSyncNote] = useState('')
   const [toast, setToast] = useState<{
     id: number
     message: string
@@ -98,6 +111,9 @@ export function App() {
   const mainRef = useRef<HTMLElement>(null)
   const stateRef = useRef(state)
   stateRef.current = state
+  const todayRef = useRef(today)
+  const syncConfigRef = useRef<SyncConfig | null>(syncConfig)
+  const syncingRef = useRef(false)
 
   const showToast = useCallback(
     (message: string, options?: { actionLabel?: string; onAction?: () => void; duration?: number }) => {
@@ -127,6 +143,96 @@ export function App() {
     },
     [showToast],
   )
+
+  // Optional sync: record removed habit ids so the delete reaches other devices.
+  const recordDeletedHabits = useCallback((ids: string[]) => {
+    const config = syncConfigRef.current
+    if (!config || ids.length === 0) return
+    const tombstones = { ...config.tombstones }
+    const now = Date.now()
+    for (const id of ids) tombstones[id] = now
+    const updated = { ...config, tombstones }
+    saveSyncConfig(updated)
+    syncConfigRef.current = updated
+    setSyncConfig(updated)
+  }, [])
+
+  const runSync = useCallback(
+    async (manual = false) => {
+      const config = syncConfigRef.current
+      if (!config || syncingRef.current) return
+      syncingRef.current = true
+      setSyncBusy(true)
+      const attempt = await runSyncOnce(config, stateRef.current)
+      syncingRef.current = false
+      setSyncBusy(false)
+      if (!attempt.ok) {
+        setSyncNote(attempt.message)
+        if (manual) showToast(attempt.message)
+        return
+      }
+      const { config: nextConfig, state: nextState, outcome } = attempt.result
+      saveSyncConfig(nextConfig)
+      syncConfigRef.current = nextConfig
+      setSyncConfig(nextConfig)
+      if (nextState) setState(nextState)
+      const message =
+        outcome === 'pulled'
+          ? 'Synced. Changes from your other device are here.'
+          : outcome === 'merged'
+            ? 'Synced. Both devices were joined and nothing was lost.'
+            : outcome === 'pushed'
+              ? 'Synced. Your garden was sent to your other devices.'
+              : 'Synced. Everything is up to date.'
+      if (outcome !== 'same') setSyncNote(message)
+      if (manual) showToast(message)
+    },
+    [showToast],
+  )
+
+  const syncCode = syncConfig?.code ?? null
+
+  // Keep "today" right when the clock passes midnight while Tend stays open.
+  useEffect(() => {
+    const syncDay = () => {
+      const next = todayKey()
+      const previous = todayRef.current
+      if (next === previous) return
+      todayRef.current = next
+      setToday(next)
+      setSelectedDate((selected) => (selected === previous ? next : selected))
+    }
+    syncDay()
+    const timer = window.setInterval(syncDay, 30_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') syncDay()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+
+  // Sync when sync is turned on, when the tab comes back, and after local edits.
+  useEffect(() => {
+    if (syncCode) void runSync(false)
+  }, [syncCode, runSync])
+
+  useEffect(() => {
+    if (!syncCode) return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void runSync(false)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [syncCode, runSync])
+
+  useEffect(() => {
+    if (!syncCode) return
+    const timer = window.setTimeout(() => void runSync(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [state, syncCode, runSync])
 
   useEffect(() => {
     saveState(state)
@@ -239,14 +345,15 @@ export function App() {
   }
 
   const saveHabit = (habit: Habit) => {
+    const saved: Habit = { ...habit, updatedAt: new Date().toISOString() }
     const wasEditing = habitModal?.habit != null
     setState((previous) => {
-      const exists = previous.habits.some((item) => item.id === habit.id)
+      const exists = previous.habits.some((item) => item.id === saved.id)
       return {
         ...previous,
         habits: exists
-          ? previous.habits.map((item) => (item.id === habit.id ? habit : item))
-          : [...previous.habits, habit],
+          ? previous.habits.map((item) => (item.id === saved.id ? saved : item))
+          : [...previous.habits, saved],
       }
     })
     setHabitModal(null)
@@ -258,6 +365,7 @@ export function App() {
 
   const deleteHabit = (habitId: string) => {
     const previous = stateRef.current
+    recordDeletedHabits([habitId])
     setState((current) => removeHabitFrom(current, habitId))
     setHabitModal(null)
     undoToast('Habit removed. The rest of your garden is still here.', previous)
@@ -293,6 +401,8 @@ export function App() {
 
   const importState = (next: TendState) => {
     const previous = stateRef.current
+    const keepIds = new Set(next.habits.map((habit) => habit.id))
+    recordDeletedHabits(previous.habits.filter((habit) => !keepIds.has(habit.id)).map((habit) => habit.id))
     // Keep a safety file of the current garden before another one replaces it.
     downloadExport(previous)
     noteBackupDone(new Date())
@@ -305,7 +415,10 @@ export function App() {
 
   const resetSample = () => {
     const previous = stateRef.current
-    setState(createSeedState(today))
+    const next = createSeedState(today)
+    const keepIds = new Set(next.habits.map((habit) => habit.id))
+    recordDeletedHabits(previous.habits.filter((habit) => !keepIds.has(habit.id)).map((habit) => habit.id))
+    setState(next)
     setSelectedDate(today)
     setPage('today')
     setDataOpen(false)
@@ -314,6 +427,7 @@ export function App() {
 
   const clearAll = () => {
     const previous = stateRef.current
+    recordDeletedHabits(previous.habits.map((habit) => habit.id))
     setState(createEmptyState())
     setSelectedDate(today)
     setPage('today')
@@ -327,6 +441,52 @@ export function App() {
     window.setTimeout(() => {
       document.getElementById(`habit-${habit.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }, 80)
+  }
+
+  const handleStartSync = async () => {
+    const { config, passphrase } = await createSyncConfig()
+    saveSyncConfig(config)
+    syncConfigRef.current = config
+    setSyncConfig(config)
+    setSyncNote('Sync is on. Keep the code and passphrase safe.')
+    void runSync(false)
+    return { code: config.code, passphrase }
+  }
+
+  const handleJoinSync = async (codeInput: string, passphrase: string): Promise<string | null> => {
+    try {
+      const config = await joinSyncConfig(codeInput, passphrase)
+      setSyncBusy(true)
+      const attempt = await adoptRemote(config)
+      setSyncBusy(false)
+      if (!attempt.ok) return attempt.message
+      const previous = stateRef.current
+      const { config: nextConfig, state: nextState } = attempt.result
+      if (nextState) {
+        // Keep a safety file of the local garden before the shared one replaces it.
+        downloadExport(previous)
+        noteBackupDone(new Date())
+        setState(nextState)
+        setSelectedDate(todayRef.current)
+        setBackupDays(null)
+      }
+      saveSyncConfig(nextConfig)
+      syncConfigRef.current = nextConfig
+      setSyncConfig(nextConfig)
+      setSyncNote('Synced. This device now shares the garden.')
+      return null
+    } catch (error) {
+      setSyncBusy(false)
+      return error instanceof Error ? error.message : 'Could not join that sync.'
+    }
+  }
+
+  const handleStopSync = () => {
+    clearSyncConfig()
+    syncConfigRef.current = null
+    setSyncConfig(null)
+    setSyncNote('')
+    showToast('Sync is off on this device. Your garden stays here.')
   }
 
   const todaySummary = daySummary(state, today)
@@ -556,6 +716,11 @@ export function App() {
           onClearAll={clearAll}
           onBackupSaved={() => setBackupDays(null)}
           onClose={() => setDataOpen(false)}
+          sync={{ enabled: syncConfig !== null, busy: syncBusy, message: syncNote, code: syncConfig?.code ?? null }}
+          onStartSync={handleStartSync}
+          onJoinSync={handleJoinSync}
+          onSyncNow={() => void runSync(true)}
+          onStopSync={handleStopSync}
         />
       )}
 
