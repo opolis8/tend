@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { LayoutGrid, Pencil, Plus, RotateCcw, Sprout } from 'lucide-react'
 import { Plant, habitStyle } from '../components/ui'
 import {
@@ -8,6 +8,7 @@ import {
   habitVitality,
   ICON_MAP,
   isArchived,
+  isDue,
   isPausedOn,
   PLANT_KIND_LABELS,
   plantProgress,
@@ -18,7 +19,8 @@ import {
   type Habit,
   type TendState,
 } from '../lib/model'
-import { dayPhase, formatFull, formatMonthDay, type DateKey, type DayPhase } from '../lib/dates'
+import { dayPhase, formatFull, formatMonthDay, season, type DateKey, type DayPhase, type Season } from '../lib/dates'
+import { isSoundOn, setSoundOn } from '../lib/sound'
 
 type GardenPageProps = {
   state: TendState
@@ -239,6 +241,17 @@ function GardenSky() {
   )
 }
 
+/** Small seasonal particles: petals, leaves or snowflakes. */
+function SeasonParticles() {
+  return (
+    <div className="season-particles" aria-hidden="true">
+      {Array.from({ length: 12 }, (_, index) => (
+        <span key={index} className="season-particle" style={{ '--i': index } as CSSProperties} />
+      ))}
+    </div>
+  )
+}
+
 function pointsLabelFor(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1)
 }
@@ -284,12 +297,14 @@ function GardenCard({
   today,
   index,
   onEdit,
+  animate = true,
 }: {
   state: TendState
   habit: Habit
   today: DateKey
   index: number
   onEdit: (habit: Habit) => void
+  animate?: boolean
 }) {
   const points = habitCarePoints(state, habit.id)
   const stage = plantStage(points)
@@ -322,7 +337,7 @@ function GardenCard({
 
       <div className="plant-stage">
         <span className="stage-pill">{STAGE_LABELS[stage]}</span>
-        <Plant stage={stage} kind={kind} color={habit.color} swayDelay={(index % 6) * 0.4} />
+        <Plant stage={stage} kind={kind} color={habit.color} swayDelay={(index % 6) * 0.4} animate={animate} />
       </div>
 
       <div className="growth-next">
@@ -386,12 +401,14 @@ function PlantPlot({
   index,
   selected,
   onSelect,
+  animate = true,
 }: {
   state: TendState
   habit: Habit
   index: number
   selected: boolean
   onSelect: (habitId: string) => void
+  animate?: boolean
 }) {
   const points = habitCarePoints(state, habit.id)
   const stage = plantStage(points)
@@ -406,7 +423,7 @@ function PlantPlot({
       onClick={() => onSelect(habit.id)}
     >
       <span className="plot-art" aria-hidden="true">
-        <Plant stage={stage} kind={kind} color={habit.color} ground swayDelay={(index % 7) * 0.4} />
+        <Plant stage={stage} kind={kind} color={habit.color} ground swayDelay={(index % 7) * 0.4} animate={animate} />
       </span>
       <span className="plot-box" aria-hidden="true" />
       <span className="plot-tag">
@@ -467,6 +484,9 @@ function GardenSpotlight({
         <span className="spotlight-stat">
           <strong>{pointsLabelFor(points)}</strong> care points
         </span>
+        <span className="spotlight-stat">
+          <strong>{isDue(habit, today) ? 'Due today' : 'Resting'}</strong>
+        </span>
       </div>
 
       <div className="growth-next">
@@ -480,6 +500,14 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
   const [view, setView] = useState<GardenView>(loadView)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [phase, setPhase] = useState<DayPhase>(() => dayPhase())
+  const [staticGarden, setStaticGarden] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('tend:garden-static') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [soundOn, setSoundOnState] = useState<boolean>(() => isSoundOn())
 
   useEffect(() => {
     try {
@@ -503,6 +531,14 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('tend:garden-static', staticGarden ? '1' : '0')
+    } catch {
+      // The toggle still works for this session.
+    }
+  }, [staticGarden])
 
   const activeHabits = state.habits.filter((habit) => !isArchived(habit))
   const archivedHabits = state.habits.filter((habit) => isArchived(habit))
@@ -533,7 +569,7 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
       {!hasHabits ? (
         <div className="empty-bed garden-empty">
           <div className="empty-plant">
-            <Plant stage={0} color="#C9663F" />
+            <Plant stage={0} color="#C9663F" animate={!staticGarden} />
           </div>
           <h3>{archivedHabits.length > 0 ? 'Everything is resting in the archive.' : 'Nothing has taken root yet.'}</h3>
           <p>
@@ -578,13 +614,36 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
                 Cards
               </button>
             </div>
+            <button
+              type="button"
+              className="view-choice"
+              aria-pressed={staticGarden}
+              onClick={() => setStaticGarden((value) => !value)}
+              title="Pause plant motion for a calmer garden"
+            >
+              {staticGarden ? 'Motion off' : 'Motion on'}
+            </button>
+            <button
+              type="button"
+              className="view-choice"
+              aria-pressed={soundOn}
+              onClick={() => {
+                const next = !soundOn
+                setSoundOn(next)
+                setSoundOnState(next)
+              }}
+              title="Play a soft chime when a plant blooms"
+            >
+              {soundOn ? 'Sound on' : 'Sound off'}
+            </button>
           </div>
 
           {view === 'garden' ? (
             <>
-              <div className="garden-scene" data-time={phase}>
+              <div className="garden-scene" data-time={phase} data-season={season()}>
                 <SceneBackdrop />
-                <GardenSky />
+                {phase === 'dusk' || phase === 'night' ? <GardenSky /> : null}
+                <SeasonParticles />
                 <div className="garden-scene-head">
                   <span>
                     {activeHabits.length} {activeHabits.length === 1 ? 'plant' : 'plants'} in your garden
@@ -601,6 +660,7 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
                         index={index}
                         selected={selected?.id === habit.id}
                         onSelect={setSelectedId}
+                        animate={!staticGarden}
                       />
                     ))}
                     <button type="button" className="garden-plot is-new" onClick={onNewHabit}>
@@ -623,7 +683,7 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
           ) : (
             <div className="garden-grid">
               {activeHabits.map((habit, index) => (
-                <GardenCard key={habit.id} state={state} habit={habit} today={today} index={index} onEdit={onEditHabit} />
+                <GardenCard key={habit.id} state={state} habit={habit} today={today} index={index} onEdit={onEditHabit} animate={!staticGarden} />
               ))}
             </div>
           )}
