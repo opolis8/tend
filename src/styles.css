@@ -9,4 +9,5 @@
 @import './styles/sync.css';
 @import './styles/print.css';
 @import './styles/native.css';
+@import './styles/daynight.css';
 @import './styles/motion.css';
