@@ -500,6 +500,7 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
   const [view, setView] = useState<GardenView>(loadView)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [phase, setPhase] = useState<DayPhase>(() => dayPhase())
+  const currentSeason = season()
   const [staticGarden, setStaticGarden] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('tend:garden-static') === '1'
@@ -640,9 +641,9 @@ export function GardenPage({ state, today, onEditHabit, onNewHabit, onRestoreHab
 
           {view === 'garden' ? (
             <>
-              <div className="garden-scene" data-time={phase} data-season={season()}>
+              <div className="garden-scene" data-time={phase} data-season={currentSeason}>
                 <SceneBackdrop />
-                {phase === 'dusk' || phase === 'night' ? <GardenSky /> : null}
+                {phase === 'night' ? <GardenSky /> : null}
                 <SeasonParticles />
                 <div className="garden-scene-head">
                   <span>
