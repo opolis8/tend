@@ -272,7 +272,7 @@ export function HabitForm({ habit, today, onSave, onDelete, onArchive, onClose }
                   onClick={() => setPlant(option)}
                 >
                   <span className="plant-choice-art" aria-hidden="true">
-                    <Plant stage={5} kind={option} color={color} />
+                    <Plant stage={5} kind={option} color={color} visitors={false} />
                   </span>
                   <span className="plant-choice-name">{PLANT_KIND_LABELS[option]}</span>
                 </button>
