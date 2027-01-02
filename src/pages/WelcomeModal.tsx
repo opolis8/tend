@@ -42,7 +42,7 @@ export function WelcomeModal({ onClose }: WelcomeModalProps) {
               <Share size={17} />
             </span>
             <span>
-              <strong>Your data stays in this browser.</strong> Use &ldquo;Your data&rdquo; to save a backup now and
+              <strong>Your data stays on your device.</strong> Use &ldquo;Your data&rdquo; to save a backup now and
               then.
             </span>
           </li>
